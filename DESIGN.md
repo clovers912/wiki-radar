@@ -1,6 +1,6 @@
 # wiki-radar 설계
 
-> 개인 위키(`OneDrive/Obsidian/WIKI`)에 쌓인 지식과 할 일을 **작업하는 동안 옆에 띄워두고** 보는 데스크톱 앱.
+> 개인 위키(`%USERPROFILE%/Obsidian/WIKI`)에 쌓인 지식과 할 일을 **작업하는 동안 옆에 띄워두고** 보는 데스크톱 앱.
 > 작성 2026-09-23 · 상태: 설계 합의, 구현 전 · 스택: **Electron + React + TypeScript**
 
 ## 1. 해결하려는 문제

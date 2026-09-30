@@ -98,7 +98,7 @@ counts = `{overdue: 5, thisWeek: 4, chased: 2, stale: 1, other: 9}`. warnings = 
 
 ## 5. 창·IPC·보안 (main)
 
-- 설정: `WIKI_RADAR_WIKI`(기본 `%USERPROFILE%\OneDrive\Obsidian\WIKI`), `WIKI_RADAR_TODAY`(YYYY-MM-DD, 테스트용), 공휴일은 `config/holidays-kr.json`을 import.
+- 설정: `WIKI_RADAR_WIKI`(기본 `%USERPROFILE%\Obsidian\WIKI` — 2026-09-29 이전 기본값은 `…\OneDrive\Obsidian\WIKI` 였다), `WIKI_RADAR_TODAY`(YYYY-MM-DD, 테스트용), 공휴일은 `config/holidays-kr.json`을 import.
 - 사이드바 창: 폭 320, 작업 영역 전체 높이, 화면 오른쪽 끝, `frame:false`, `alwaysOnTop:true`, `backgroundColor:'#14202B'`. 풀스크린 창: 1440×900(작업 영역보다 크면 줄임), 가운데, 기본 틀, `autoHideMenuBar:true`, 처음엔 숨김. 두 창 모두 같은 renderer를 `?mode=sidebar|full`로 연다.
 - `Ctrl+Alt+R`(globalShortcut): 보이는 창을 바꾼다. `setMode('full', id)` → 사이드바 숨김, 풀스크린 표시·포커스, `IPC.focusTask`로 id 전달. 풀스크린 창 닫기 → 종료가 아니라 사이드바로 전환. `quit()`만 종료. 한 번만 실행(single instance lock).
 - 감시: `fs.watch(wikiRoot, { recursive: true })` **하나**로 위키를 본다(제외 폴더 무시, `.md`·`items.json`·`link_raw.py`와 폴더 생성·삭제·이름 바꾸기만). chokidar는 쓰지 않는다 — 폴더마다 핸들을 열어 앱이 떠 있는 동안 하위 폴더가 있는 폴더의 이름 바꾸기·옮기기가 EPERM으로 막혔다. 변경 후 800ms 조용하면 스냅샷을 다시 만들어 두 창에 `IPC.snapshot`으로 보낸다. 위키 폴더가 없거나 감시가 끊기면(EPERM 등) 10초마다 확인해 생기면 감시를 다시 붙이고 스냅샷을 만들어 보낸다. 1분마다 날짜가 바뀌었는지 보고 바뀌면 다시 만든다.

@@ -6,8 +6,15 @@ import path from 'node:path';
 import holidaysFile from '../../config/holidays-kr.json';
 import type { Holiday } from '../shared/types';
 
-/** 실제 위키(마스터 볼트) 기본 위치. 테스트는 WIKI_RADAR_WIKI 로 사본을 가리킨다. */
-export const DEFAULT_WIKI_ROOT = path.join(os.homedir(), 'OneDrive', 'Obsidian', 'WIKI');
+/**
+ * 실제 위키(마스터 볼트) 기본 위치. 테스트는 WIKI_RADAR_WIKI 로 사본을 가리킨다.
+ *
+ * 2026-09-29 변경: 이전 기본값 `~/OneDrive/Obsidian/WIKI` 는 이 PC에 없었고
+ * OneDrive 가 아무것도 동기화하지 않아 앞으로 생길 것도 아니었다. 업무 위키
+ * (`00_AILAB\02_위키`)는 스키마가 다르고 반출 범위가 엮이므로 겨냥하지 않고,
+ * upstream 스키마를 쓰는 개인 볼트를 따로 두었다.
+ */
+export const DEFAULT_WIKI_ROOT = path.join(os.homedir(), 'Obsidian', 'WIKI');
 
 // 감시에서 뺄 폴더 목록은 스냅샷과 같아야 하므로 src/main/wiki/fsutil.ts 의 EXCLUDED_DIRS 를 그대로 쓴다.
 

@@ -1,6 +1,6 @@
 # wiki-radar
 
-개인 위키(`%USERPROFILE%\OneDrive\Obsidian\WIKI`)의 할 일·지식을 작업 중 옆에 띄워두고 보는 Electron 앱. 설계는 `DESIGN.md`, 지금 단계의 명세는 `docs/stage2-contract.md`(1단계 명세 `docs/stage1-contract.md` 위에 덧붙인다).
+개인 위키(`%USERPROFILE%\Obsidian\WIKI` — 2026-09-29 개설, `WIKI_RADAR_WIKI` 로 변경 가능)의 할 일·지식을 작업 중 옆에 띄워두고 보는 Electron 앱. 설계는 `DESIGN.md`, 지금 단계의 명세는 `docs/stage2-contract.md`(1단계 명세 `docs/stage1-contract.md` 위에 덧붙인다).
 
 ## 스택
 

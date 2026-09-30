@@ -23,7 +23,7 @@ import { RetryBudget, errCode, readTextFile, safeVaultRelative, splitLines, walk
 import { emptyMappings, parseLinkRaw, type LinkMappings } from './mappings';
 
 export interface BuildOptions {
-  /** 마스터 볼트 절대경로 (예: %USERPROFILE%\OneDrive\Obsidian\WIKI) */
+  /** 마스터 볼트 절대경로 (예: %USERPROFILE%\Obsidian\WIKI) */
   wikiRoot: string;
   /** 오늘 날짜 YYYY-MM-DD (로컬 기준) */
   today: string;
