@@ -5,7 +5,7 @@ description: wiki-radar 앱을 실행·조작하고 스크린샷으로 확인하
 
 # wiki-radar 실행·확인
 
-프로젝트 루트 `C:\Work\wiki-radar`. Bash 는 매번 `cd /c/Work/wiki-radar && …` 로 시작한다.
+프로젝트 루트 `D:\윤영욱\다운로드\윤영욱2\00_AILAB\06_Fork\wiki-radar`(2026-09-30 확인). Bash 는 매번 그 폴더로 `cd` 한 뒤 시작한다 — 한글 경로라 스크립트에 박지 말고 인자로 넘긴다.
 
 | 하려는 것 | 명령 |
 |---|---|
@@ -32,9 +32,9 @@ description: wiki-radar 앱을 실행·조작하고 스크린샷으로 확인하
 
 ## 위키 고르기
 
-- 앱은 `WIKI_RADAR_WIKI`(기본 실제 위키 `%USERPROFILE%\OneDrive\Obsidian\WIKI`)와 `WIKI_RADAR_TODAY`(테스트용 날짜)를 읽는다.
+- 앱은 `WIKI_RADAR_WIKI`(기본 실제 위키 `%USERPROFILE%\Obsidian\WIKI`)와 `WIKI_RADAR_TODAY`(테스트용 날짜)를 읽는다.
 - **기본은 테스트 사본.** 정답이 있는 확인은 `test/fixtures/wiki` + `--today 2026-09-23`.
-- 실제 위키 화면 확인: `node scripts/shot.mjs --wiki "%USERPROFILE%\OneDrive\Obsidian\WIKI" --out test-results/real` — shot 은 저장·반영을 누르지 않으므로 앱은 읽기만 한다(실제 위키에는 `--sample-queue` 를 주지 않는다 — 표본 대기열이 섞여 보인다). 실제 위키 내용을 fixture 로 복사하지 않는다.
+- 실제 위키 화면 확인: `node scripts/shot.mjs --wiki "%USERPROFILE%\Obsidian\WIKI" --out test-results/real` — shot 은 저장·반영을 누르지 않으므로 앱은 읽기만 한다(실제 위키에는 `--sample-queue` 를 주지 않는다 — 표본 대기열이 섞여 보인다). 실제 위키 내용을 fixture 로 복사하지 않는다.
 - 쓰기가 생기는 단계(2단계~)의 실험은 사본을 임시 폴더로 복사해 그 경로를 `--wiki` 로 준다. 실제 위키에는 쓰지 않는다.
 
 ## 주의
