@@ -102,6 +102,14 @@ def _save_config(path: Path, cfg: dict) -> None:
     path.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
+def _ask(prompt_fn, text: str) -> str:
+    """입력을 받을 수 없는 곳(Claude Code 의 ! 명령 등)에서는 EOFError 가 난다 — 저장된 계정이 없는 것으로 다룬다"""
+    try:
+        return prompt_fn(text)
+    except EOFError:
+        raise NoCredential('여기서는 입력을 받을 수 없습니다') from None
+
+
 def _account(ddir: Path, args, interactive: bool) -> tuple[str, str]:
     cfg_path = ddir / 'config.json'
     cfg = _load_config(cfg_path)
@@ -112,14 +120,14 @@ def _account(ddir: Path, args, interactive: bool) -> tuple[str, str]:
     if not user:
         if not interactive:
             raise NoCredential('계정 주소가 없습니다')
-        user = input('메일 주소: ').strip()
+        user = _ask(input, '메일 주소(전체 주소): ').strip()
         cfg['user'] = user
         _save_config(cfg_path, cfg)
     cred = ddir / 'credential.bin'
     if args.set_password or not cred.exists():
         if not interactive:
             raise NoCredential('저장된 비밀번호가 없습니다')
-        pw = getpass.getpass('메일 비밀번호(화면에 안 보이고, 이 PC 의 윈도우 계정으로 암호화해 저장합니다): ')
+        pw = _ask(getpass.getpass, '메일 비밀번호(화면에 안 보이고, 이 PC 의 윈도우 계정으로 암호화해 저장합니다): ')
         cred.write_bytes(credential.protect(pw.encode('utf-8')))
         return user, pw
     return user, credential.unprotect(cred.read_bytes()).decode('utf-8')
@@ -163,7 +171,8 @@ def main(argv=None, *, client_factory=ImapClient, stdin_isatty=None, today: date
         try:
             user, pw = _account(ddir, args, interactive)
         except NoCredential as err:
-            print(f'{err} — 터미널에서 한 번 실행해 저장하세요: py -3 -X utf8 collect.py')
+            print(f'{err} — 별도 PowerShell 창에서 한 번 실행해 저장하세요: '
+                  'py -3 -X utf8 tools/mail-collector/collect.py --dry-run')
             code = 5
             return code
         if args.set_password:

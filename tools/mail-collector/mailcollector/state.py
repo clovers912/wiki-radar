@@ -2,8 +2,12 @@
 import json
 import os
 import tempfile
+import time
 from datetime import datetime
 from pathlib import Path
+
+REPLACE_TRIES = 6
+REPLACE_WAIT_S = 0.2
 
 
 def empty_state() -> dict:
@@ -30,6 +34,19 @@ def load_state(path: Path) -> tuple[dict, str | None]:
         return empty_state(), f'state.json 이 깨져 있어 처음부터 받습니다(원래 파일은 {broken.name}, 원인: {err})'
 
 
+def _replace(src: str, dst: Path) -> None:
+    """윈도우에서는 백신·동기화 프로그램이 state.json 을 잠깐 잡고 있으면 교체가 거부된다(WinError 5).
+    잠시 기다려 몇 번 다시 시도하고, 그래도 안 되면 그 오류를 그대로 던진다"""
+    for attempt in range(REPLACE_TRIES):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == REPLACE_TRIES - 1:
+                raise
+            time.sleep(REPLACE_WAIT_S)
+
+
 def save_state(path: Path, state: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=path.name + '.', suffix='.tmp', dir=path.parent)
@@ -39,7 +56,7 @@ def save_state(path: Path, state: dict) -> None:
             f.write('\n')
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        _replace(tmp, path)
     except BaseException:
         try:
             os.remove(tmp)

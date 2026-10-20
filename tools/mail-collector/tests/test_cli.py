@@ -169,5 +169,34 @@ class ReviewFixCliTest(_CliTestBase):
         self.assertIn('INBOX:2/+0', self.log('run.log').strip().splitlines()[-1])
 
 
+class PromptCliTest(_CliTestBase):
+    """입력을 받을 수 없는 곳(Claude Code 의 ! 명령 등)에서 물으면 EOFError 가 난다 — 예상 못 한 오류가 아니라
+    '별도 터미널에서 실행하라'는 안내로 끝낸다"""
+
+    def run_with(self, *, input_err=None, getpass_err=None):
+        out = io.StringIO()
+        with mock.patch('builtins.input', side_effect=input_err or ['yyw@kggroup.co.kr']), \
+                mock.patch.object(collect.getpass, 'getpass', side_effect=getpass_err or [SECRET]), \
+                redirect_stdout(out):
+            code = collect.main(['--vault', str(self.vault)], client_factory=self.factory,
+                                stdin_isatty=lambda: True, today=TODAY)
+        return code, out.getvalue()
+
+    def check_guided(self, code, out):
+        self.assertEqual(code, 5)
+        self.assertIn('별도', out)
+        self.assertNotIn('예상 못 한 오류', out)
+        self.assertNotIn('exit=4', self.log('errors.log'))
+        self.assertIn('exit=5', self.log('run.log'))
+        self.assertEqual(self.connects, [])
+        self.assertFalse((self.data / 'credential.bin').exists())
+
+    def test_address_prompt_without_input(self):
+        self.check_guided(*self.run_with(input_err=EOFError()))
+
+    def test_password_prompt_without_input(self):
+        self.check_guided(*self.run_with(getpass_err=EOFError()))
+
+
 if __name__ == '__main__':
     unittest.main()
