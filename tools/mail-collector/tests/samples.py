@@ -150,6 +150,30 @@ INLINE_IMAGES = _crlf(
     '--BOUND--\n'
 )
 
+# 첨부 머리에 한글 이름이 인코딩 없이(8비트 원문) 들어온 메일 — compat32 는 이 머리를 str 이 아니라 Header 로 준다
+# (2026-10-20 전체 실행에서 12통이 이것으로 실패)
+RAW_8BIT_DISPOSITION = _crlf(
+    'From: kim@darakwon.co.kr\n'
+    'To: yyw@kggroup.co.kr\n'
+    'Subject: raw name\n'
+    'Date: Tue, 20 Oct 2026 12:00:00 +0900\n'
+    'Message-ID: <raw-0001@darakwon.co.kr>\n'
+    'MIME-Version: 1.0\n'
+    'Content-Type: multipart/mixed; boundary="BOUND"\n'
+    '\n'
+    '--BOUND\n'
+    'Content-Type: text/plain; charset=utf-8\n'
+    '\n'
+    'raw body\n'
+    '--BOUND\n'
+    'Content-Type: application/octet-stream; name="보고서.xlsx"\n'
+    'Content-Disposition: attachment; filename="보고서.xlsx"\n'
+    'Content-Transfer-Encoding: base64\n'
+    '\n'
+    + b64(ATTACHMENT_BYTES) + '\n'
+    '--BOUND--\n'
+)
+
 BROKEN_HEADER = _crlf(
     'Subject: no date no from\n'
     '\n'

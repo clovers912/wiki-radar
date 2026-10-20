@@ -161,12 +161,26 @@ def _payload(part: Message) -> bytes:
 def _is_attachment(part: Message) -> bool:
     """첨부인가. 본문에 끼운 그림(Content-ID 로 본문이 참조, 보통 inline)은 이름이 있어도 첨부가 아니다
     — 그룹웨어 실측(2026-10-20)에서 서명·인용 그림이 통마다 4~24개씩 붙어 있었다"""
-    disp = (part.get('Content-Disposition') or '').lower()
+    disp = (_first(part, 'Content-Disposition') or '').strip().lower()
     if disp.startswith('attachment'):
         return True
-    if part.get('Content-ID'):
+    if _first(part, 'Content-ID'):
         return False
-    return bool(part.get_filename())
+    return bool(_filename(part))
+
+
+def _filename(part: Message) -> str:
+    """첨부 이름. 파트 머리도 8비트 원문으로 올 수 있어(compat32 의 get 은 Header 로 망가뜨린다) 원문을 다시 읽은
+    머리로 RFC 2231·encoded-word 를 푼다"""
+    probe = Message()
+    for name in ('Content-Disposition', 'Content-Type'):
+        value = _first(part, name)
+        if value is not None:
+            probe[name] = value
+    try:
+        return _header_text(probe.get_filename())
+    except Exception:
+        return ''
 
 
 def _clean_body(text: str) -> str:
@@ -214,7 +228,7 @@ def parse_message(raw: bytes) -> MailRecord:
             continue
         if _is_attachment(part):
             data = _payload(part)
-            name = _header_text(part.get_filename()) or '(이름 없음)'
+            name = _filename(part) or '(이름 없음)'
             rec.attachments.append(Attachment(name, len(data), hashlib.sha256(data).hexdigest()[:12]))
             continue
         ctype = part.get_content_type()

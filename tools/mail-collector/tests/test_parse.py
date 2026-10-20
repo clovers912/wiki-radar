@@ -51,6 +51,11 @@ class ParseTest(unittest.TestCase):
         self.assertEqual([a.name for a in r.attachments], ['report.xls', 'note.pdf'])
         self.assertIn('reply body', r.body)
 
+    def test_raw_8bit_disposition(self):
+        r = parse_message(samples.RAW_8BIT_DISPOSITION)
+        self.assertEqual(r.attachments, [Attachment('보고서.xlsx', 1234, samples.ATTACHMENT_SHA12)])
+        self.assertIn('raw body', r.body)
+
     def test_broken_header(self):
         r = parse_message(samples.BROKEN_HEADER)
         self.assertIsNone(r.date)
