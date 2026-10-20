@@ -5,10 +5,14 @@ import { defineConfig } from 'vite';
 //   package.json "main"(.vite/build/main.js)에 맞춰 main.js 로 낸다.
 // - chokidar·yaml 을 external 로 빼지 않는다. Forge Vite 플러그인은 node_modules 를 패키지에 넣지 않으므로
 //   번들 안에 들어가야 패키징한 앱이 뜬다.
+// - 예외 하나: koffi(3단계 활성 창 읽기)는 네이티브 .node 바이너리라 번들할 수 없어 external 로 뺀다.
+//   `electron .` 실행에서는 프로젝트 node_modules 에서 풀리고, 패키징한 exe 에는 node_modules 가 없어
+//   맥락 리콜이 꺼진 채로 뜬다(activeWindow.ts 가 불러오기 실패를 잡는다). 패키징 대응은 4단계.
 // https://vitejs.dev/config
 export default defineConfig({
   build: {
     rollupOptions: {
+      external: ['koffi'],
       output: {
         entryFileNames: 'main.js',
       },

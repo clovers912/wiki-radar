@@ -16,6 +16,8 @@ export const RESULTS_DIR = path.join(PROJECT_ROOT, 'test-results');
 export const FAKE_CLAUDE = path.join(PROJECT_ROOT, 'test', 'fixtures', 'fake-claude.mjs');
 /** 실제 위키(마스터 볼트). e2e 는 이 안을 앱에 주지 않는다 */
 export const REAL_WIKI = path.join(os.homedir(), 'OneDrive', 'Obsidian', 'WIKI');
+/** 실제 위키의 지금 자리(2026-09-29 개설한 개인 볼트 — config.ts DEFAULT_WIKI_ROOT). 옛 자리와 함께 막는다 */
+export const REAL_WIKIS: readonly string[] = [REAL_WIKI, path.join(os.homedir(), 'Obsidian', 'WIKI')];
 
 /** 가짜 claude 의 동작(FAKE_CLAUDE_MODE) */
 export type FakeClaudeMode = 'ok' | 'fail' | 'timeout' | 'nojson' | 'slow';
@@ -29,6 +31,8 @@ export interface LaunchOptions {
   dataDir?: string;
   /** 가짜 claude 동작. 없으면 'fail' — 시험이 실수로 [위키에 반영]을 눌러도 위키를 고치지 않는다 */
   claudeMode?: FakeClaudeMode;
+  /** 활성 창 대신 쓸 '<실행 파일>|<창 제목>'(WIKI_RADAR_FAKE_WINDOW, 3단계). 없으면 실제 활성 창을 읽는다 */
+  fakeWindow?: string;
 }
 
 /** launchApp 이 만든 임시 사용자 데이터 폴더. closeApp 이 지운다 */
@@ -58,14 +62,14 @@ export function isInside(parent: string, child: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
-export async function launchApp({ wiki, today, dataDir, claudeMode }: LaunchOptions): Promise<ElectronApplication> {
+export async function launchApp({ wiki, today, dataDir, claudeMode, fakeWindow }: LaunchOptions): Promise<ElectronApplication> {
   if (!fs.existsSync(BUILD_MAIN)) {
     throw new Error(`빌드 산출물이 없습니다: ${BUILD_MAIN}\n먼저 \`npm run package\` 를 실행하세요.`);
   }
   const devProblem = devBuildProblem(fs.readFileSync(BUILD_MAIN, 'utf8'));
   if (devProblem) throw new Error(devProblem);
   // 2단계부터 앱은 위키에 쓴다. e2e 가 실제 위키를 가리키는 일은 어떤 경우에도 없어야 한다.
-  if (isInside(REAL_WIKI, wiki)) throw new Error(`e2e 는 실제 위키를 쓰지 않는다: ${wiki}`);
+  if (REAL_WIKIS.some((real) => isInside(real, wiki))) throw new Error(`e2e 는 실제 위키를 쓰지 않는다: ${wiki}`);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined) env[key] = value;
@@ -82,6 +86,9 @@ export async function launchApp({ wiki, today, dataDir, claudeMode }: LaunchOpti
   // claude 는 언제나 가짜. 물려받은 WIKI_RADAR_CLAUDE 나 PATH 의 진짜 claude 로 가지 않게 덮어쓴다.
   env.WIKI_RADAR_CLAUDE = FAKE_CLAUDE;
   env.FAKE_CLAUDE_MODE = claudeMode ?? 'fail';
+  // 시험이 실제 활성 창(개발자의 화면)을 읽지 않게: 주지 않았으면 물려받은 값도 지운다
+  if (fakeWindow) env.WIKI_RADAR_FAKE_WINDOW = fakeWindow;
+  else delete env.WIKI_RADAR_FAKE_WINDOW;
   // 이 변수가 남아 있으면 electron 이 node 처럼 돌아 창이 뜨지 않는다(VS Code 터미널 등에서 물려받는 경우).
   delete env.ELECTRON_RUN_AS_NODE;
   try {
@@ -221,6 +228,7 @@ export interface SandboxLaunchOptions {
   sandbox?: WikiSandbox;
   /** closeApp 이 샌드박스를 지우는가(기본 true). 다시 띄울 샌드박스면 false */
   disposeOnClose?: boolean;
+  fakeWindow?: string;
 }
 
 /**
@@ -235,7 +243,13 @@ export async function launchSandboxApp(
   }
   const sandbox = opts.sandbox ?? createWikiSandbox();
   try {
-    const app = await launchApp({ wiki: sandbox.wiki, today: opts.today, dataDir: sandbox.data, claudeMode: opts.claudeMode });
+    const app = await launchApp({
+      wiki: sandbox.wiki,
+      today: opts.today,
+      dataDir: sandbox.data,
+      claudeMode: opts.claudeMode,
+      fakeWindow: opts.fakeWindow,
+    });
     if (opts.disposeOnClose !== false) sandboxes.set(app, sandbox);
     return { app, sandbox };
   } catch (err) {

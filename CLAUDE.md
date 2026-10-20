@@ -1,6 +1,6 @@
 # wiki-radar
 
-개인 위키(`%USERPROFILE%\Obsidian\WIKI` — 2026-09-29 개설, `WIKI_RADAR_WIKI` 로 변경 가능)의 할 일·지식을 작업 중 옆에 띄워두고 보는 Electron 앱. 설계는 `DESIGN.md`, 지금 단계의 명세는 `docs/stage2-contract.md`(1단계 명세 `docs/stage1-contract.md` 위에 덧붙인다).
+개인 위키(`%USERPROFILE%\Obsidian\WIKI` — 2026-09-29 개설, `WIKI_RADAR_WIKI` 로 변경 가능)의 할 일·지식을 작업 중 옆에 띄워두고 보는 Electron 앱. 설계는 `DESIGN.md`, 지금 단계의 명세는 `docs/stage3-contract.md`(1·2단계 명세 `docs/stage1-contract.md`·`docs/stage2-contract.md` 위에 덧붙인다).
 
 ## 스택
 
@@ -11,7 +11,7 @@ npm start            # 개발 실행 (Vite 개발 서버 + Electron)
 npm run check        # 타입 검사 + 단위 테스트
 npm run package      # 빌드(.vite/) + 패키징(out/)
 npm run e2e:only     # 빌드된 .vite/ 로 스모크 테스트 (먼저 npm run package)
-node scripts/shot.mjs --today 2026-09-23 --sample-queue   # 테스트 사본 스크린샷(sidebar·full·form·queue, 먼저 npm run package)
+node scripts/shot.mjs --today 2026-09-23 --sample-queue --context "EXCEL.EXE|한결케미칼 견적.xlsx - Excel"   # 테스트 사본 스크린샷(sidebar·full·form·queue·context·feed·pending·search, 먼저 npm run package)
 ```
 
 ## 구조

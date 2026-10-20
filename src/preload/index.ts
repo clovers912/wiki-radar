@@ -3,12 +3,18 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC, type IpcReply } from '../shared/ipc';
 import type {
+  ContextInfo,
+  FeedState,
+  KnowledgeSummary,
   MailSummary,
+  PageView,
+  PendingItem,
   QueueItem,
   RadarAPI,
   ReflectRun,
   SaveResultInput,
   SaveResultOutput,
+  SearchHit,
   Snapshot,
   WindowMode,
 } from '../shared/types';
@@ -76,29 +82,52 @@ const isObject = (value: unknown): boolean => !!value && typeof value === 'objec
 const onSnapshot = eventChannel<Snapshot>(IPC.snapshot, isObject);
 const onQueue = eventChannel<QueueItem[]>(IPC.queue, Array.isArray);
 const onReflect = eventChannel<ReflectRun>(IPC.reflect, isObject);
+const onKnowledge = eventChannel<KnowledgeSummary>(
+  IPC.knowledge,
+  (v) => isObject(v) && typeof (v as { pageCount?: unknown }).pageCount === 'number',
+);
+// 맥락은 일치가 없으면 null 로 온다(패널을 접는다)
+const onContext = eventChannel<ContextInfo | null>(IPC.context, (v) => v === null || isObject(v));
 
-// ---- 항목 열기(focusTask) 구독 ---------------------------------------------
+// ---- 항목·문서 열기(focusTask·focusPage) 구독 --------------------------------
 // 풀스크린 화면이 불러와진 직후에 온 요청은 React 가 구독하기 전일 수 있다.
-// 구독자가 없을 때 온 마지막 ID 를 들고 있다가 첫 구독자에게 넘긴다.
+// 구독자가 없을 때 온 마지막 값을 들고 있다가 첫 구독자에게 넘긴다.
 
-const focusListeners = new Set<(taskId: string) => void>();
-let pendingFocusTaskId: string | null = null;
-ipcRenderer.on(IPC.focusTask, (_event, taskId: unknown) => {
-  if (typeof taskId !== 'string' || taskId.length === 0) return;
-  if (focusListeners.size === 0) {
-    pendingFocusTaskId = taskId;
-    return;
-  }
-  for (const cb of [...focusListeners]) safeCall(cb, taskId);
-});
+function focusChannel(channel: string): (cb: (value: string) => void) => () => void {
+  const listeners = new Set<(value: string) => void>();
+  let pending: string | null = null;
+  ipcRenderer.on(channel, (_event, value: unknown) => {
+    if (typeof value !== 'string' || value.length === 0) return;
+    if (listeners.size === 0) {
+      pending = value;
+      return;
+    }
+    for (const cb of [...listeners]) safeCall(cb, value);
+  });
 
-/** 들고 있던 ID 를 지금 구독자들에게 넘긴다. 구독자가 없으면 계속 들고 있는다. */
-function flushPendingFocus(): void {
-  if (pendingFocusTaskId === null || focusListeners.size === 0) return;
-  const taskId = pendingFocusTaskId;
-  pendingFocusTaskId = null;
-  for (const cb of [...focusListeners]) safeCall(cb, taskId);
+  /** 들고 있던 값을 지금 구독자들에게 넘긴다. 구독자가 없으면 계속 들고 있는다. */
+  const flush = (): void => {
+    if (pending === null || listeners.size === 0) return;
+    const value = pending;
+    pending = null;
+    for (const cb of [...listeners]) safeCall(cb, value);
+  };
+
+  return (cb) => {
+    requireCallback(cb);
+    const listener = (value: string) => cb(value);
+    listeners.add(listener);
+    // 구독 함수가 돌아간 뒤에 넘긴다. React StrictMode 처럼 구독→해제→재구독이 바로 이어져도
+    // 그때 남아 있는 구독자가 받는다.
+    if (pending !== null) setTimeout(flush, 0);
+    return () => {
+      listeners.delete(listener);
+    };
+  };
 }
+
+const onFocusTask = focusChannel(IPC.focusTask);
+const onFocusPage = focusChannel(IPC.focusPage);
 
 /**
  * 저장 입력에서 알려진 필드만 골라 보낸다(함수·DOM 객체 같은 복제할 수 없는 값이 섞여도 요청이 깨지지 않게).
@@ -125,17 +154,7 @@ const api: RadarAPI = {
 
   getMode: () => invoke<WindowMode>(IPC.getMode),
 
-  onFocusTask(cb) {
-    requireCallback(cb);
-    const listener = (taskId: string) => cb(taskId);
-    focusListeners.add(listener);
-    // 구독 함수가 돌아간 뒤에 넘긴다. React StrictMode 처럼 구독→해제→재구독이 바로 이어져도
-    // 그때 남아 있는 구독자가 받는다.
-    if (pendingFocusTaskId !== null) setTimeout(flushPendingFocus, 0);
-    return () => {
-      focusListeners.delete(listener);
-    };
-  },
+  onFocusTask,
 
   togglePin: () => invoke<boolean>(IPC.togglePin),
 
@@ -155,6 +174,37 @@ const api: RadarAPI = {
   getReflect: () => invoke<ReflectRun | null>(IPC.getReflect),
 
   onReflect,
+
+  // ---- 3단계
+  getKnowledge: () => invoke<KnowledgeSummary>(IPC.getKnowledge),
+
+  onKnowledge,
+
+  getPage: (relPath, options) => invoke<PageView | null>(IPC.getPage, relPath, options?.markSeen !== false),
+
+  searchPages: (query) => invoke<SearchHit[]>(IPC.searchPages, query),
+
+  openPreview: (relPath) => invoke<void>(IPC.openPreview, relPath),
+
+  onFocusPage,
+
+  getFeed: () => invoke<FeedState>(IPC.getFeed),
+
+  // 배열이 아니면 그대로 보내 main 이 거부하게 한다(배열이면 문자열만 골라 복제할 수 없는 값이 섞여도 깨지지 않게)
+  markSeen: (relPaths) =>
+    invoke<KnowledgeSummary>(IPC.markSeen, Array.isArray(relPaths) ? relPaths.filter((p) => typeof p === 'string') : relPaths),
+
+  markAllSeen: () => invoke<KnowledgeSummary>(IPC.markAllSeen),
+
+  getPending: () => invoke<PendingItem[]>(IPC.getPending),
+
+  decidePending: (id, decision) => invoke<PendingItem[]>(IPC.decidePending, id, decision),
+
+  ignorePending: (id) => invoke<PendingItem[]>(IPC.ignorePending, id),
+
+  getContext: () => invoke<ContextInfo | null>(IPC.getContext),
+
+  onContext,
 };
 
 contextBridge.exposeInMainWorld('radar', api);

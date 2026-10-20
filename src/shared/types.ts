@@ -200,6 +200,117 @@ export interface ReflectRun {
   log: string[];
 }
 
+// ---- 3단계: 인지 — 색인·맥락·변경·판단·미리보기 (docs/stage3-contract.md) ----------
+
+/** 문서 종류(명세 §1). wiki/entities → entity, wiki/topics → topic, wiki/analysis → analysis, _private → private */
+export type PageKind = 'entity' | 'topic' | 'analysis' | 'private' | 'other';
+
+/** 사이드바 상태 줄과 풀스크린 내비 숫자 */
+export interface KnowledgeSummary {
+  /** 색인한 문서 수 */
+  pageCount: number;
+  /** 읽지 않은 변경 수 */
+  changes: number;
+  /** 열린 판단 수 */
+  pending: number;
+  /** 활성 창을 읽을 수 있어 맥락 리콜이 켜져 있는가 */
+  contextEnabled: boolean;
+  warnings: string[];
+}
+
+/** 미리보기용 문서(명세 §5). renderer 가 markdown-it 으로 그린다 */
+export interface PageView {
+  path: string;
+  title: string;
+  kind: PageKind;
+  fm: { type?: string; domain?: string; tags: string[]; updated?: string; aliases: string[] };
+  /** frontmatter 를 뗀 본문 마크다운 */
+  body: string;
+  /** 본문 위키링크 대상 이름 → 볼트 기준 상대경로(없는 문서는 null) */
+  links: Record<string, string | null>;
+  /** 수정 시각(ISO) */
+  mtime: string;
+}
+
+export interface SearchHit {
+  path: string;
+  title: string;
+  kind: PageKind;
+  titleMatch: boolean;
+  /** 일치 위치 앞뒤 40자(제목만 일치하면 본문 앞부분) */
+  snippet: string;
+}
+
+/** log.md 항목 하나의 요약 */
+export interface LogRef {
+  date: string;
+  kind: string;
+  title: string;
+  /** 본문 앞 200자 */
+  excerpt: string;
+}
+
+/** 읽은 뒤 바뀐 문서(명세 §3). deleted 는 표시만 한다 */
+export interface FeedChange {
+  path: string;
+  title: string;
+  kind: PageKind;
+  state: 'new' | 'changed' | 'deleted';
+  /** 이 문서를 언급한 가장 최근 log 항목("왜 바뀌었나") */
+  log?: LogRef;
+}
+
+export interface FeedState {
+  /** 이번 실행이 읽음 기록을 처음 만든 실행인가(그때는 변경 없이 최근 기록만 보인다) */
+  firstRun: boolean;
+  changes: FeedChange[];
+  /** 최근 14일 log 항목(날짜 역순) */
+  recentLog: (LogRef & { links: string[] })[];
+}
+
+/** 판단 상태. archived = 첫 실행 때 30일보다 오래된 항목(필터로 볼 수 있다) */
+export type PendingStatus = 'open' | 'decided' | 'ignored' | 'archived';
+
+/** log.md 에서 뽑은 판단 후보(명세 §4) */
+export interface PendingItem {
+  /** 항목 날짜 + sha1(첫 줄) 앞 10자 */
+  id: string;
+  date: string;
+  logKind: string;
+  logTitle: string;
+  /** 목록 항목 + 이어지는 줄 원문 */
+  text: string;
+  /** 항목 앞뒤 최대 2줄(같은 log 항목 안) */
+  context: string[];
+  status: PendingStatus;
+  decision?: string;
+  /** 상태를 기록한 시각(ISO) */
+  at?: string;
+}
+
+/** 맥락 리콜이 고른 문서(명세 §2) */
+export interface ContextDoc {
+  path: string;
+  title: string;
+  kind: PageKind;
+  /** 왜 골랐나: 제목 "…" · 별칭 "…" · 매핑 "…" · Obsidian 문서 */
+  reason: string;
+}
+
+/** 지금 작업 중인 창의 맥락. 창 제목은 메모리에만 있고 파일·로그에 남기지 않는다 */
+export interface ContextInfo {
+  /** 앱 이름(Excel·Chrome …) */
+  app: string;
+  /** 앱 꼬리를 뗀 창 제목 */
+  title: string;
+  /** 상위 3개 */
+  docs: ContextDoc[];
+  /** 1위가 업체(엔티티)면 그 이름 */
+  company?: string;
+  /** 그 업체의 열린 할 일 ID */
+  openTaskIds: string[];
+}
+
 /** preload 가 window.radar 로 노출하는 API. renderer 는 이것만 쓴다(파일 접근 없음). */
 export interface RadarAPI {
   getSnapshot(): Promise<Snapshot>;
@@ -228,6 +339,30 @@ export interface RadarAPI {
   /** 실행 중이거나 마지막으로 끝난 실행(없으면 null) */
   getReflect(): Promise<ReflectRun | null>;
   onReflect(cb: (run: ReflectRun) => void): () => void;
+
+  // ---- 3단계
+  getKnowledge(): Promise<KnowledgeSummary>;
+  /** 재색인·읽음·판단 기록이 바뀔 때마다 */
+  onKnowledge(cb: (k: KnowledgeSummary) => void): () => void;
+  /** 위키 안 .md 문서(색인에 없으면 null) */
+  getPage(relPath: string, options?: { markSeen?: boolean }): Promise<PageView | null>;
+  searchPages(query: string): Promise<SearchHit[]>;
+  /** 풀스크린으로 바꾸고 그 문서를 미리보기로 연다 */
+  openPreview(relPath: string): Promise<void>;
+  /** openPreview 로 연 문서(풀스크린 창이 받는다) */
+  onFocusPage(cb: (relPath: string) => void): () => void;
+  getFeed(): Promise<FeedState>;
+  /** 문서들을 읽음으로(지운 문서는 기록에서 뺀다) */
+  markSeen(relPaths: string[]): Promise<KnowledgeSummary>;
+  markAllSeen(): Promise<KnowledgeSummary>;
+  /** 판단 대기함 전체(열린 것 먼저, 날짜 역순) */
+  getPending(): Promise<PendingItem[]>;
+  /** 결정을 기록하고 반영 대기열에 넣는다. 대기열에 넣지 못하면 결정도 저장하지 않고 오류 */
+  decidePending(id: string, decision: string): Promise<PendingItem[]>;
+  ignorePending(id: string): Promise<PendingItem[]>;
+  /** 지금 작업 중인 창의 맥락(일치가 없거나 꺼져 있으면 null) */
+  getContext(): Promise<ContextInfo | null>;
+  onContext(cb: (c: ContextInfo | null) => void): () => void;
 }
 
 declare global {

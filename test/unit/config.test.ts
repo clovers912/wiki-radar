@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DEFAULT_CLAUDE_PATH, findClaudePath } from '../../src/main/config';
+import { DEFAULT_CLAUDE_PATH, findClaudePath, loadConfig } from '../../src/main/config';
 
 const temps: string[] = [];
 const EXE = process.platform === 'win32' ? 'claude.exe' : 'claude';
@@ -74,5 +74,23 @@ describe('findClaudePath', () => {
   it('PATH 조각의 따옴표를 벗기고, 이름이 Path 여도 읽는다', () => {
     const { dir, exe } = binDir();
     expect(findClaudePath({ Path: `"${dir}"` })).toEqual({ path: exe, source: 'path', exists: true });
+  });
+});
+
+describe('WIKI_RADAR_FAKE_WINDOW', () => {
+  it('첫 | 에서만 나눠 실행 파일과 제목으로', () => {
+    expect(loadConfig({ WIKI_RADAR_FAKE_WINDOW: 'EXCEL.EXE|a - b - Excel' }).fakeWindow).toEqual({ exe: 'EXCEL.EXE', title: 'a - b - Excel' });
+    expect(loadConfig({ WIKI_RADAR_FAKE_WINDOW: 'x.exe|a|b' }).fakeWindow).toEqual({ exe: 'x.exe', title: 'a|b' });
+  });
+
+  it('없으면 null', () => {
+    expect(loadConfig({}).fakeWindow).toBeNull();
+  });
+
+  it('| 가 없으면 null + 경고(값은 경고에 넣지 않는다)', () => {
+    const c = loadConfig({ WIKI_RADAR_FAKE_WINDOW: '비밀제목' });
+    expect(c.fakeWindow).toBeNull();
+    expect(c.warnings.some((w) => w.includes('WIKI_RADAR_FAKE_WINDOW'))).toBe(true);
+    expect(c.warnings.some((w) => w.includes('비밀제목'))).toBe(false);
   });
 });

@@ -31,4 +31,19 @@ export const IPC = {
   runReflect: 'radar:runReflect',
   getReflect: 'radar:getReflect',
   reflect: 'radar:reflect', // main → renderer 이벤트
+  // 3단계
+  getKnowledge: 'radar:getKnowledge',
+  knowledge: 'radar:knowledge', // main → renderer 이벤트
+  getPage: 'radar:getPage',
+  searchPages: 'radar:searchPages',
+  openPreview: 'radar:openPreview',
+  focusPage: 'radar:focusPage', // main → renderer 이벤트
+  getFeed: 'radar:getFeed',
+  markSeen: 'radar:markSeen',
+  markAllSeen: 'radar:markAllSeen',
+  getPending: 'radar:getPending',
+  decidePending: 'radar:decidePending',
+  ignorePending: 'radar:ignorePending',
+  getContext: 'radar:getContext',
+  context: 'radar:context', // main → renderer 이벤트
 } as const;

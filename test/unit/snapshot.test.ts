@@ -111,8 +111,8 @@ describe('구간과 순서', () => {
     ]);
   });
 
-  it('pageCount 8', () => {
-    expect(snap.pageCount).toBe(8);
+  it('pageCount 12', () => {
+    expect(snap.pageCount).toBe(12);
   });
 
   it('열린 것(open·wip)만 들어간다', () => {

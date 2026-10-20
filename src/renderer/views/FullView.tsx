@@ -13,10 +13,22 @@ import {
   type SetStateAction,
 } from 'react';
 import type { Snapshot, Task, TaskStatus } from '../../shared/types';
-import { FOCUS_QUEUE_VIEW, NO_BRIDGE_MESSAGE, getRadar } from '../api';
-import { IconAlert, IconChecklist, IconChevronDown, IconSidebar, IconUpload } from '../components/Icons';
+import { FOCUS_FEED_VIEW, FOCUS_PENDING_VIEW, FOCUS_QUEUE_VIEW, NO_BRIDGE_MESSAGE, getRadar } from '../api';
+import {
+  IconActivity,
+  IconAlert,
+  IconChecklist,
+  IconChevronDown,
+  IconScale,
+  IconSearch,
+  IconSidebar,
+  IconTarget,
+  IconUpload,
+} from '../components/Icons';
 import { ErrorState, LoadingState, NoticeBar, PartialNote } from '../components/StateMessage';
 import { BreakNote, WeekTrack } from '../components/WeekTrack';
+import { useContextInfo } from '../hooks/useContextInfo';
+import { useKnowledge } from '../hooks/useKnowledge';
 import { useNotice } from '../hooks/useNotice';
 import { useQueue, useReflect } from '../hooks/useQueue';
 import type { SnapshotHook } from '../hooks/useSnapshot';
@@ -37,9 +49,14 @@ import {
 } from '../lib/result';
 import { errorText } from '../lib/snapshot';
 import { BUCKETS, bucketOf, groupByBucket } from '../lib/tasks';
+import { ContextView } from './full/ContextView';
+import { FeedView } from './full/FeedView';
 import { InfoAside } from './full/InfoAside';
+import { PagePreview } from './full/PagePreview';
+import { PendingView } from './full/PendingView';
 import { QueueView } from './full/QueueView';
 import { SaveNotice } from './full/SaveNotice';
+import { SearchView } from './full/SearchView';
 import { TaskDetail } from './full/TaskDetail';
 import { TaskList } from './full/TaskList';
 
@@ -51,8 +68,8 @@ interface Selection {
   reveal: number;
 }
 
-/** 내비로 고르는 화면 */
-type FullPage = 'tasks' | 'queue';
+/** 내비로 고르는 화면. page = 문서 미리보기(검색·변경·판단·맥락에서 연다) */
+type FullPage = 'tasks' | 'context' | 'feed' | 'pending' | 'search' | 'page' | 'queue';
 
 const LIST_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
@@ -91,11 +108,27 @@ interface FullNavProps {
   today: string;
   page: FullPage;
   queueCount: number;
+  /** 읽지 않은 변경 수·열린 판단 수(요약을 아직 못 받았으면 null) */
+  changes: number | null;
+  pending: number | null;
+  knowledgeWarnings: string[];
   onPage: (page: FullPage) => void;
   onSidebar: () => void;
 }
 
-function FullNav({ snapshot, today, page, queueCount, onPage, onSidebar }: FullNavProps): ReactElement {
+function FullNav({
+  snapshot,
+  today,
+  page,
+  queueCount,
+  changes,
+  pending,
+  knowledgeWarnings,
+  onPage,
+  onSidebar,
+}: FullNavProps): ReactElement {
+  // 할 일(스냅샷) 경고와 3단계 경고(깨진 seen.json 보존·log.md 읽기 실패 등)를 한곳에
+  const warnings = [...(snapshot?.warnings ?? []), ...knowledgeWarnings];
   const updated = snapshot ? formatClock(snapshot.generatedAt) : '';
   return (
     <nav className="fv-nav" aria-label="보기">
@@ -121,6 +154,58 @@ function FullNav({ snapshot, today, page, queueCount, onPage, onSidebar }: FullN
           <button
             type="button"
             className="nav-item"
+            data-testid="nav-context"
+            aria-current={page === 'context' ? 'page' : undefined}
+            onClick={() => onPage('context')}
+          >
+            <IconTarget size={18} />
+            <span className="nav-item-label">맥락</span>
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            className="nav-item"
+            data-testid="nav-feed"
+            data-count={changes ?? 0}
+            aria-current={page === 'feed' ? 'page' : undefined}
+            onClick={() => onPage('feed')}
+          >
+            <IconActivity size={18} />
+            <span className="nav-item-label">변경</span>
+            {changes !== null && <span className={cls('nav-item-count', changes === 0 && 'is-zero')}>{changes}</span>}
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            className="nav-item"
+            data-testid="nav-pending"
+            data-count={pending ?? 0}
+            aria-current={page === 'pending' ? 'page' : undefined}
+            onClick={() => onPage('pending')}
+          >
+            <IconScale size={18} />
+            <span className="nav-item-label">판단</span>
+            {pending !== null && <span className={cls('nav-item-count', pending === 0 && 'is-zero')}>{pending}</span>}
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            className="nav-item"
+            data-testid="nav-search"
+            aria-current={page === 'search' ? 'page' : undefined}
+            onClick={() => onPage('search')}
+          >
+            <IconSearch size={18} />
+            <span className="nav-item-label">검색</span>
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            className="nav-item"
             data-testid="nav-queue"
             data-count={queueCount}
             aria-current={page === 'queue' ? 'page' : undefined}
@@ -134,7 +219,7 @@ function FullNav({ snapshot, today, page, queueCount, onPage, onSidebar }: FullN
       </ul>
       <div className="nav-foot">
         {snapshot?.partial && <PartialNote />}
-        {snapshot && snapshot.warnings.length > 0 && <Warnings warnings={snapshot.warnings} />}
+        {warnings.length > 0 && <Warnings warnings={warnings} />}
         {snapshot && (
           <p className="nav-status">
             <span>위키 문서 {snapshot.pageCount}개</span>
@@ -443,9 +528,16 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
   // 사이드바 '반영 N' 으로 반영 대기 화면을 열 때마다 늘린다 — 그 화면이 제목으로 초점을 옮긴다
   const [queueFocus, setQueueFocus] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  // 3단계: 검색어(미리보기에 다녀와도 남는다)·미리보기 문서·[뒤로] 갈 화면
+  const [searchQuery, setSearchQuery] = useState('');
+  const [preview, setPreview] = useState<{ path: string; back: FullPage } | null>(null);
+  const pageRef = useRef(page);
+  pageRef.current = page;
   const forms = useResultForms();
   const queue = useQueue();
   const reflect = useReflect();
+  const knowledge = useKnowledge();
+  const contextInfo = useContextInfo();
 
   // 사이드바에서 누른 항목(main 이 IPC.focusTask 로 보낸다). 스냅샷보다 먼저 와도 기억해 둔다.
   // 사이드바 상태 줄의 "반영 N"은 항목 대신 FOCUS_QUEUE_VIEW 를 보낸다.
@@ -461,6 +553,14 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
           setQueueFocus((n) => n + 1);
           return;
         }
+        if (taskId === FOCUS_FEED_VIEW) {
+          setPage('feed');
+          return;
+        }
+        if (taskId === FOCUS_PENDING_VIEW) {
+          setPage('pending');
+          return;
+        }
         setPage('tasks');
         setSelection((prev) => ({ id: taskId, index: 0, reveal: prev.reveal + 1 }));
       });
@@ -471,6 +571,29 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
       if (typeof off === 'function') off();
     };
   }, []);
+
+  /** 문서 미리보기를 연다. [뒤로]는 지금 화면으로(미리보기 안에서 옮겨 가면 처음 화면으로) */
+  const openPage = useCallback((path: string): void => {
+    setPreview((prev) => ({ path, back: pageRef.current === 'page' ? (prev?.back ?? 'tasks') : pageRef.current }));
+    setPage('page');
+  }, []);
+
+  // 다른 화면(사이드바 "지금 작업" 등)이 openPreview 로 연 문서
+  useEffect(() => {
+    const api = getRadar();
+    if (!api || typeof api.onFocusPage !== 'function') return;
+    let off: (() => void) | undefined;
+    try {
+      off = api.onFocusPage((path) => {
+        if (typeof path === 'string' && path !== '') openPage(path);
+      });
+    } catch {
+      // 구독하지 못하면 풀스크린 안에서만 미리보기를 연다
+    }
+    return () => {
+      if (typeof off === 'function') off();
+    };
+  }, [openPage]);
 
   // 저장하고 나면 대기열을 한 번 더 읽는다(반영을 켜고 저장했을 때 main 의 알림을 놓쳐도 수가 맞게).
   const { refresh: refreshQueue } = queue;
@@ -526,10 +649,44 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         today={today}
         page={page}
         queueCount={queue.items.length}
+        changes={knowledge.summary?.changes ?? null}
+        pending={knowledge.summary?.pending ?? null}
+        knowledgeWarnings={knowledge.summary?.warnings ?? []}
         onPage={choosePage}
         onSidebar={toSidebar}
       />
-      {page === 'queue' ? (
+      {page === 'context' && (
+        <ContextView
+          info={contextInfo}
+          enabled={knowledge.summary ? knowledge.summary.contextEnabled : null}
+          tasks={snapshot?.tasks ?? []}
+          version={knowledge.version}
+          onOpenPage={openPage}
+          onOpenFile={openFile}
+          onOpenTask={(id) => {
+            setPage('tasks');
+            setSelection((prev) => ({ id, index: 0, reveal: prev.reveal + 1 }));
+            focusList();
+          }}
+        />
+      )}
+      {page === 'pending' && <PendingView knowledge={knowledge} />}
+      {page === 'feed' && <FeedView knowledge={knowledge} onOpen={openPage} notify={notify} />}
+      {page === 'search' && <SearchView query={searchQuery} onQuery={setSearchQuery} onOpen={openPage} />}
+      {page === 'page' && preview && (
+        <main className="kv scroll" aria-label="문서 미리보기">
+          <div className="kv-inner">
+            <PagePreview
+              relPath={preview.path}
+              onOpenPage={openPage}
+              onOpenFile={openFile}
+              onBack={() => choosePage(preview.back)}
+              version={knowledge.version}
+            />
+          </div>
+        </main>
+      )}
+      {page !== 'tasks' && page !== 'queue' ? null : page === 'queue' ? (
         <QueueView
           queue={queue}
           reflect={reflect}

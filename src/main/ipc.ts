@@ -6,12 +6,18 @@ import path from 'node:path';
 import { BrowserWindow, ipcMain, shell, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { IPC, PARTIAL_SAVE_PREFIX, type IpcReply } from '../shared/ipc';
 import type {
+  ContextInfo,
+  FeedState,
   Holiday,
+  KnowledgeSummary,
   MailSummary,
+  PageView,
+  PendingItem,
   QueueItem,
   ReflectRun,
   SaveResultInput,
   SaveResultOutput,
+  SearchHit,
   Snapshot,
   Task,
   TaskStatus,
@@ -19,12 +25,18 @@ import type {
 } from '../shared/types';
 import { buildSnapshot } from './wiki/snapshot';
 import { readMailSummary } from './wiki/mail';
+import { toPosix } from './wiki/fsutil';
 import { PartialWriteError, applyWriteback, type WritebackResult } from './wiki/writeback';
 import type { NewQueueItem, QueueStore } from './queue';
+import type { KnowledgeService } from './knowledge';
+import type { ContextService } from './context';
 import { isReflectRunning, runReflect, stopActiveReflect, type ReflectHistory } from './reflect';
 import {
   MAX_NOTE_LENGTH,
   MAX_OWNER_LENGTH,
+  MAX_PENDING_ID_LENGTH,
+  MAX_QUERY_LENGTH,
+  MAX_SEEN_BATCH,
   MAX_QUEUE_ID_LENGTH,
   MAX_REL_PATH_LENGTH,
   MAX_TASK_ID_LENGTH,
@@ -134,6 +146,16 @@ export function broadcastQueue(queue: QueueItem[]): void {
 /** claude 실행의 진행 상황을 알린다. */
 export function broadcastReflect(run: ReflectRun): void {
   broadcast(IPC.reflect, run, '반영 진행 상황');
+}
+
+/** 지식 요약(문서 수·변경·판단)이 바뀌었음을 알린다. */
+export function broadcastKnowledge(summary: KnowledgeSummary): void {
+  broadcast(IPC.knowledge, summary, '지식 요약');
+}
+
+/** 지금 작업 맥락이 바뀌었음을 알린다(일치가 없으면 null). 내용은 로그에 남기지 않는다. */
+export function broadcastContext(info: ContextInfo | null): void {
+  broadcast(IPC.context, info, '작업 맥락');
 }
 
 // ---------------------------------------------------------------------------
@@ -435,6 +457,8 @@ export interface WindowControl {
   /** 요청을 보낸 창의 모드 */
   modeOf(contents: WebContents): WindowMode;
   setMode(mode: WindowMode, focusTaskId?: string): void;
+  /** 풀스크린 창에 그 문서를 미리보기로 열라고 보낸다(3단계) */
+  focusPage(relPath: string): void;
   /** 사이드바 '항상 위'를 뒤집고 바뀐 값을 돌려준다 */
   togglePin(): boolean;
   quit(): void;
@@ -451,6 +475,9 @@ export interface IpcDeps {
   refreshSnapshot: () => Snapshot | null;
   queue: () => QueueStore;
   reflect: ReflectController;
+  // ---- 3단계
+  knowledge: KnowledgeService;
+  context: Pick<ContextService, 'current'>;
 }
 
 type Handler = (event: IpcMainInvokeEvent, ...args: unknown[]) => unknown;
@@ -659,4 +686,59 @@ export function registerIpc(deps: IpcDeps): void {
   handle(IPC.runReflect, (): ReflectRun => deps.reflect.start());
 
   handle(IPC.getReflect, (): ReflectRun | null => deps.reflect.current());
+
+  // ---- 3단계: 지식(색인·변경·판단) ---------------------------------------------
+
+  handle(IPC.getKnowledge, (): KnowledgeSummary => deps.knowledge.summary());
+
+  /** 위키 안 .md 경로인지 검사하고 '/' 로 맞춘 상대경로를 돌려준다 */
+  const requireWikiPage = (value: unknown, name: string): string => {
+    const rel = requireString(value, name, MAX_REL_PATH_LENGTH);
+    if (!resolveWikiMarkdown(wikiRoot, rel)) throw new Error('위키 안의 .md 문서만 볼 수 있습니다');
+    return toPosix(rel);
+  };
+
+  // 두 번째 인자 false = 읽음으로 치지 않는다(맥락 화면이 저절로 띄운 미리보기). 그 밖의 값은 읽음
+  handle(IPC.getPage, (_event, relPath, markSeen): PageView | null =>
+    deps.knowledge.page(requireWikiPage(relPath, 'relPath'), { markSeen: markSeen !== false }),
+  );
+
+  handle(IPC.searchPages, (_event, query): SearchHit[] => {
+    if (typeof query !== 'string') throw new Error('잘못된 요청입니다: query 값이 문자열이 아닙니다');
+    if (query.length > MAX_QUERY_LENGTH) throw new Error(`검색어는 ${MAX_QUERY_LENGTH}자까지 쓸 수 있습니다`);
+    return deps.knowledge.search(query);
+  });
+
+  handle(IPC.getFeed, (): FeedState => deps.knowledge.feed());
+
+  handle(IPC.markSeen, (_event, relPaths): KnowledgeSummary => {
+    if (!Array.isArray(relPaths)) throw new Error('잘못된 요청입니다: relPaths 가 배열이 아닙니다');
+    if (relPaths.length > MAX_SEEN_BATCH) throw new Error(`한 번에 ${MAX_SEEN_BATCH}개까지 읽음으로 표시할 수 있습니다`);
+    const paths = relPaths.map((p, i) => requireWikiPage(p, `relPaths[${i}]`));
+    return deps.knowledge.markSeen(paths);
+  });
+
+  handle(IPC.markAllSeen, (): KnowledgeSummary => deps.knowledge.markAllSeen());
+
+  handle(IPC.getPending, (): PendingItem[] => deps.knowledge.pending());
+
+  handle(IPC.getContext, (): ContextInfo | null => deps.context.current());
+
+  handle(IPC.decidePending, (_event, id, decision): Promise<PendingItem[]> => {
+    const pendingId = requireString(id, 'id', MAX_PENDING_ID_LENGTH);
+    if (typeof decision !== 'string') throw new Error('잘못된 요청입니다: decision 값이 문자열이 아닙니다');
+    if (decision.length > MAX_NOTE_LENGTH) throw new Error(`결정 내용은 ${MAX_NOTE_LENGTH}자까지 쓸 수 있습니다`);
+    // 반영 대기열은 처리 결과 저장과 같은 파일이라 같은 줄에 세운다
+    return serialSave(() => deps.knowledge.decidePending(pendingId, decision));
+  });
+
+  handle(IPC.ignorePending, (_event, id): PendingItem[] =>
+    deps.knowledge.ignorePending(requireString(id, 'id', MAX_PENDING_ID_LENGTH)),
+  );
+
+  handle(IPC.openPreview, (_event, relPath): void => {
+    const rel = requireWikiPage(relPath, 'relPath');
+    windows.setMode('full');
+    windows.focusPage(rel);
+  });
 }

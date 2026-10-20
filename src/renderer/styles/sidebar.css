@@ -112,3 +112,103 @@
   font-weight: 500;
   color: var(--text-3);
 }
+
+/* ── "지금 작업" 패널(3단계) — 머리 아래, 목록 위 ── */
+.ctx-panel {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 12px 10px;
+  padding: 10px 12px;
+  background: var(--ctx-bg);
+  border: 1px solid var(--ctx-line);
+  border-radius: var(--radius-lg);
+}
+
+.ctx-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  color: var(--ctx-accent);
+}
+
+.ctx-app {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--ctx-line);
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.ctx-title {
+  overflow: hidden;
+  font-size: var(--fs-13);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-docs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ctx-doc {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 6px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  color: var(--text);
+}
+
+.ctx-doc:hover {
+  background: rgba(92, 200, 220, 0.08);
+}
+
+.ctx-doc-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-13);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-doc-kind {
+  flex-shrink: 0;
+  font-size: var(--fs-11);
+  color: var(--text-3);
+}
+
+.ctx-tasks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  padding: 4px 6px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ctx-line);
+  font-size: var(--fs-12-5);
+  color: var(--text-2);
+}
+
+.ctx-tasks strong {
+  color: var(--ctx-accent);
+}
+
+.ctx-tasks:hover {
+  color: var(--text);
+}

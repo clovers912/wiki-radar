@@ -85,7 +85,7 @@ function brokenPathFor(filePath: string): string {
 }
 
 /** 깨진 파일을 옆으로 옮긴다(move) 또는 복사한다(copy). 옮긴 파일 경로(실패하면 null)를 돌려준다 */
-function setAsideBroken(filePath: string, how: 'move' | 'copy'): string | null {
+export function setAsideBroken(filePath: string, how: 'move' | 'copy'): string | null {
   const target = brokenPathFor(filePath);
   try {
     if (how === 'move') renameWithRetry(filePath, target);

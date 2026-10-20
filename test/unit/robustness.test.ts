@@ -107,7 +107,7 @@ describe('파일 형식', () => {
     fs.rmSync(at(root, '_private/mgmt/할 일 메모.md'));
     const s = build(root);
     expect(s.tasks.filter((t) => t.memo)).toEqual([]);
-    expect(s.pageCount).toBe(7);
+    expect(s.pageCount).toBe(11);
   });
 
   it('앵커 파일 이름에 .md 가 빠져 있어도 찾는다', () => {
@@ -335,11 +335,11 @@ describe('볼트 훑기', () => {
     }
     expect(w.files).toContain('wiki/raw-notes/n.md');
     expect(w.files.filter((f) => isInExcludedDir(f))).toEqual([]);
-    expect(w.files).toHaveLength(9);
+    expect(w.files).toHaveLength(13);
     spy.mockRestore();
 
     const s = build(root);
-    expect(s.pageCount).toBe(9);
+    expect(s.pageCount).toBe(13);
     expect(s.tasks.filter((t) => t.title.includes('잡히면 안 된다'))).toEqual([]);
   });
 
@@ -351,6 +351,10 @@ describe('볼트 훑기', () => {
       '_private/mgmt/내 할 일.md',
       '_private/mgmt/업무 현황 종합 분석.md',
       '_private/mgmt/할 일 메모.md',
+      'index.md',
+      'log.md',
+      'wiki/analysis/영업 파이프라인 분석.md',
+      'wiki/entities/동원산업.md',
       'wiki/entities/서진화학.md',
       'wiki/entities/한결케미칼.md',
       'wiki/entities/해온정밀.md',

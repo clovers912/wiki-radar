@@ -13,3 +13,7 @@ export const NO_BRIDGE_MESSAGE = '앱 연결(window.radar)을 찾지 못했습�
  * main 은 focusTaskId 를 글자 그대로(길이만 검사해) 풀스크린에 넘기고, 할 일 ID 는 'i:'·'c:' 로 시작하므로 겹치지 않는다.
  */
 export const FOCUS_QUEUE_VIEW = 'view:queue';
+
+/** 같은 방식으로 "변경"(3단계 §3)·"판단"(§4) 화면을 연다 — 사이드바 상태 줄의 "변경 N"·"판단 N" */
+export const FOCUS_FEED_VIEW = 'view:feed';
+export const FOCUS_PENDING_VIEW = 'view:pending';

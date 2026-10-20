@@ -13,18 +13,22 @@ description: wiki-radar 앱을 실행·조작하고 스크린샷으로 확인하
 | 타입 검사 + 단위 테스트 | `npm run check` |
 | 빌드(`.vite/`) + 패키징(`out/`) | `npm run package` |
 | e2e 스모크(빌드 포함) | `npm run e2e` · 빌드가 최신이면 `npm run e2e:only` |
-| 스크린샷(사이드바·풀스크린·처리 결과 입력·반영 대기) | `node scripts/shot.mjs --today 2026-09-23 --sample-queue --out test-results/shots` |
+| 스크린샷(사이드바·풀스크린·처리 결과 입력·반영 대기·맥락·변경·판단·검색) | `node scripts/shot.mjs --today 2026-09-23 --sample-queue --context "EXCEL.EXE\|한결케미칼 견적.xlsx - Excel" --out test-results/shots` |
 
 ## 스크린샷으로 확인 — `scripts/shot.mjs`
 
 1. 소스를 고쳤으면 먼저 `npm run package`. shot 은 빌드 산출물(`.vite/build/main.js`)을 띄운다.
-2. `node scripts/shot.mjs [--wiki <위키>] [--today YYYY-MM-DD] [--out <폴더>] [--views sidebar,full,form,queue] [--task <ID|제목 일부>] [--sample-queue]`
+2. `node scripts/shot.mjs [--wiki <위키>] [--today YYYY-MM-DD] [--out <폴더>] [--views sidebar,full,form,queue,context,feed,pending,search] [--task <ID|제목 일부>] [--sample-queue] [--context "<실행 파일>|<창 제목>"] [--query <검색어>]`
    - `--wiki` 기본 `test/fixtures/wiki`(테스트 사본). `--today` 기본 실제 오늘. `--out` 기본 `test-results/shots`.
    - 사이드바(맨 아래 상태 줄 '반영 N' 포함)를 찍고, 할 일(`--task`, 기본 첫 항목)을 눌러 풀스크린을 연 뒤 찍고, 상세를 '처리 결과 입력'까지 내려 찍고(form), 내비 '반영 대기' 화면을 찍고(queue), 앱을 끝낸다. `--views` 로 고른다.
    - `--sample-queue`: 임시 데이터 폴더에 표본 대기열·실행 기록을 넣어 반영 대기 화면의 목록·결과를 보여준다(위키에는 쓰지 않는다). shot 은 저장·[위키에 반영]을 누르지 않는다.
-3. 결과 `sidebar.png`·`full.png`·`form.png`·`queue.png` 를 Read 로 열어 본다. 출력에 선택 항목, 구간 수, 정리 대상·상태 줄 문구, 오류 문구, 콘솔 에러가 나온다.
+   - 3단계 화면(context·feed·pending·search)은 풀스크린 내비를 눌러 찍는다. `--context` 는 활성 창 대신 쓸 가짜 창(`WIKI_RADAR_FAKE_WINDOW`)이다 — 주면 사이드바 "지금 작업" 패널이 뜰 때까지 기다린다. 주지 않으면 실제 활성 창을 읽는다(창 제목은 메모리에만 있고 출력·파일에 남지 않는다). `--query` 기본 '한결'.
+   - 판단·변경 화면은 임시 데이터 폴더에서 시작하므로 늘 "첫 실행"이다(변경 0, 30일 넘은 판단은 보관).
+3. 결과 `sidebar.png`·`full.png`·`form.png`·`queue.png`·`context.png`·`feed.png`·`pending.png`·`search.png` 를 Read 로 열어 본다. 출력에 선택 항목, 구간 수, 정리 대상·상태 줄(`변경 N 판단 N 반영 N`) 문구, 오류 문구, 콘솔 에러가 나온다.
 
-## e2e — `test/e2e/smoke.spec.ts`
+## e2e — `test/e2e/smoke.spec.ts` 외
+
+- 3단계는 `test/e2e/stage3.spec.ts`: 사본 복사본 + 빈 데이터 폴더 + 가짜 창으로 맥락 패널, 첫 실행 수(변경 0·판단 2), 문서를 고치면 변경 1, 판단 결정 → 반영 대기 +1, 검색 → 미리보기, 창 제목이 데이터 폴더·main 로그에 없는지를 본다. e2e 는 실제 활성 창을 읽지 않는다(`WIKI_RADAR_FAKE_WINDOW` 를 늘 주거나 지운다).
 
 - 사본 위키 + `WIKI_RADAR_TODAY=2026-09-23` 으로 명세 §3 정답표·§8 `data-testid` 를 확인한다(구간 수, 주간 트랙, 격리, 풀스크린 전환, 메일·메모, 사이드바 복귀, 콘솔 에러).
 - 결과: `test-results/sidebar.png`·`full.png`. 실패하면 `test-results/trace.zip`(`npx playwright show-trace test-results/trace.zip`)과 콘솔 로그 첨부, 보고서 `npx playwright show-report`.
@@ -32,13 +36,14 @@ description: wiki-radar 앱을 실행·조작하고 스크린샷으로 확인하
 
 ## 위키 고르기
 
-- 앱은 `WIKI_RADAR_WIKI`(기본 실제 위키 `%USERPROFILE%\Obsidian\WIKI`)와 `WIKI_RADAR_TODAY`(테스트용 날짜)를 읽는다.
+- 앱은 `WIKI_RADAR_WIKI`(기본 실제 위키 `%USERPROFILE%\Obsidian\WIKI`)와 `WIKI_RADAR_TODAY`(테스트용 날짜), `WIKI_RADAR_FAKE_WINDOW`(3단계, 활성 창 대신 쓸 `<실행 파일>|<창 제목>`)를 읽는다.
 - **기본은 테스트 사본.** 정답이 있는 확인은 `test/fixtures/wiki` + `--today 2026-09-23`.
 - 실제 위키 화면 확인: `node scripts/shot.mjs --wiki "%USERPROFILE%\Obsidian\WIKI" --out test-results/real` — shot 은 저장·반영을 누르지 않으므로 앱은 읽기만 한다(실제 위키에는 `--sample-queue` 를 주지 않는다 — 표본 대기열이 섞여 보인다). 실제 위키 내용을 fixture 로 복사하지 않는다.
 - 쓰기가 생기는 단계(2단계~)의 실험은 사본을 임시 폴더로 복사해 그 경로를 `--wiki` 로 준다. 실제 위키에는 쓰지 않는다.
 
 ## 주의
 
+- **맥락 리콜은 `electron .` 실행에서만 켜진다**: 활성 창을 읽는 koffi 는 네이티브 바이너리라 번들에서 빼 두었고(external), 패키지(`out/`)에는 node_modules 가 없다. exe 에서는 맥락 리콜이 꺼진 채(경고 한 줄) 뜬다 — 4단계에서 패키징한다.
 - **exe 대신 `electron .`**: 패키징된 `out/…/wiki-radar.exe` 는 fuse(RunAsNode·inspect 인자 끔, asar 만 로드) 때문에 Playwright 가 붙지 못한다. 자동화는 항상 `.vite/build` 를 `electron .` 로 띄운다(e2e·shot 이 그렇게 한다).
 - **`npm start` 뒤에는 다시 `npm run package`**: 개발 실행은 `.vite/build/main.js` 를 개발 빌드(개발 서버 `http://localhost:5873` 를 띄우는 것)로 덮어쓴다. 그대로 `electron .` 로 띄우면 개발 서버가 없어 빈 창이나 그 포트의 다른 앱이 뜬다. e2e·shot 은 개발 빌드를 알아채고 멈춘다(“개발 빌드입니다” 오류) — `npm run package` 후 다시 돌린다.
 - **개발 서버 포트 5873 고정**(`vite.renderer.config.ts`, `strictPort`): 이 PC 의 다른 Vite 프로젝트가 기본 포트 5173 을 쓴다. 5873 이 이미 쓰이면 `npm start` 가 다른 포트로 옮기지 않고 실패한다.

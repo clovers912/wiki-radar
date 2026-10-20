@@ -48,6 +48,10 @@ export const MAX_QUEUE_ID_LENGTH = 128;
 /** 처리 결과 저장: 담당자·처리 내용(메모) 길이 제한 */
 export const MAX_OWNER_LENGTH = 2000;
 export const MAX_NOTE_LENGTH = 8000;
+/** 3단계: 검색어 길이 · 한 번에 읽음 표시할 문서 수 · 판단 항목 ID 길이 */
+export const MAX_QUERY_LENGTH = 200;
+export const MAX_SEEN_BATCH = 500;
+export const MAX_PENDING_ID_LENGTH = 64;
 
 /** claude 실행 파일 기본 위치(WIKI_RADAR_CLAUDE 도 PATH 에도 없을 때). */
 export const DEFAULT_CLAUDE_PATH = path.join(os.homedir(), '.local', 'bin', 'claude.exe');
@@ -65,6 +69,11 @@ export interface AppConfig {
    * 둘 다 없으면 null → app.getPath('userData')(resolveDataDir 가 채운다). 2단계 명세 §7
    */
   dataDir: string | null;
+  /**
+   * WIKI_RADAR_FAKE_WINDOW="<실행 파일>|<창 제목>" — 활성 창 대신 이 값을 맥락으로 쓴다(테스트·스크린샷용, 3단계).
+   * 없으면 null → 실제 활성 창을 읽는다
+   */
+  fakeWindow: { exe: string; title: string } | null;
   /** 설정을 읽다 생긴 문제(무시한 값 등). 시작할 때 로그로 남긴다 */
   warnings: string[];
 }
@@ -130,7 +139,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const dataEnv = env.WIKI_RADAR_DATA?.trim();
   const dataDir = dataEnv ? path.resolve(dataEnv) : userDataDir;
 
-  return { wikiRoot, fixedToday, holidays: readHolidays(warnings), userDataDir, dataDir, warnings };
+  let fakeWindow: AppConfig['fakeWindow'] = null;
+  const fakeEnv = env.WIKI_RADAR_FAKE_WINDOW;
+  if (fakeEnv !== undefined && fakeEnv.trim() !== '') {
+    const bar = fakeEnv.indexOf('|');
+    const exe = bar > 0 ? fakeEnv.slice(0, bar).trim() : '';
+    // 창 제목은 로그에 남기지 않으므로 값은 경고에 넣지 않는다
+    if (exe) fakeWindow = { exe, title: fakeEnv.slice(bar + 1) };
+    else warnings.push('WIKI_RADAR_FAKE_WINDOW 값이 "<실행 파일>|<창 제목>" 모양이 아니라 무시함');
+  }
+
+  return { wikiRoot, fixedToday, holidays: readHolidays(warnings), userDataDir, dataDir, fakeWindow, warnings };
 }
 
 /** 데이터 폴더를 정한다. 설정에 없으면 Electron 사용자 데이터 폴더(app.getPath('userData')). */

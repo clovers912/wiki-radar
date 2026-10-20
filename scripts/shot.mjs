@@ -1,18 +1,24 @@
 #!/usr/bin/env node
-// 빌드된 앱(.vite/build)을 띄워 사이드바·풀스크린(항목 선택)·처리 결과 입력·반영 대기 화면 스크린샷을 저장하고 끝낸다.
+// 빌드된 앱(.vite/build)을 띄워 사이드바·풀스크린(항목 선택)·처리 결과 입력·반영 대기 화면과
+// 3단계 화면(맥락·변경·판단·검색) 스크린샷을 저장하고 끝낸다.
 //
 //   node scripts/shot.mjs [--wiki <위키 경로>] [--today YYYY-MM-DD] [--out <폴더>]
-//                         [--views sidebar,full,form,queue] [--task <taskId|제목 일부>] [--sample-queue]
+//                         [--views sidebar,full,form,queue,context,feed,pending,search] [--task <taskId|제목 일부>]
+//                         [--sample-queue] [--context "<실행 파일>|<창 제목>"] [--query <검색어>]
 //
 // --wiki  기본값 test/fixtures/wiki(테스트 사본). 실제 위키를 줘도 shot 은 저장·[위키에 반영]을 누르지 않으므로
 //         앱은 읽기만 한다(2단계 앱은 사람이 저장할 때만 쓴다). 대기열·실행 기록은 임시 폴더에 두고, claude 는 가짜로 막아 둔다.
 // --today 기본값 없음(실제 오늘). 테스트 사본 정답표는 2026-09-23 기준.
 // --out   기본값 test-results/shots. 화면마다 <화면>.png(sidebar·full·form·queue)를 쓴다.
 // --views 찍을 화면(쉼표로 구분, 기본 전부). sidebar = 사이드바(맨 아래 상태 줄 포함), full = 풀스크린 상세(위쪽),
-//         form = 상세를 '처리 결과 입력'까지 내린 것, queue = 풀스크린 '반영 대기' 화면.
+//         form = 상세를 '처리 결과 입력'까지 내린 것, queue = 풀스크린 '반영 대기' 화면,
+//         context·feed·pending·search = 풀스크린 '맥락'·'변경'·'판단'·'검색'(3단계).
 // --task  풀스크린에서 열 항목(ID 또는 제목 일부). 기본은 사이드바의 첫 항목.
 // --sample-queue  임시 데이터 폴더에 표본 대기열(queue.json)·실행 기록(reflect-history.json)을 넣고 띄운다.
 //         위키에는 쓰지 않는다(표본은 임시 폴더에만 있고 끝나면 지운다). 반영 대기 화면의 목록·결과를 보려고 쓴다.
+// --context 활성 창 대신 이 창을 맥락으로 쓴다(WIKI_RADAR_FAKE_WINDOW). 예: "EXCEL.EXE|한결케미칼 견적.xlsx - Excel".
+//         없으면 실제 활성 창을 읽지 않도록 맥락 리콜에 빈 값 대신 가짜 창을 주지 않는다 — 사이드바 패널이 안 뜰 수 있다.
+// --query 검색 화면에 넣을 검색어(기본 '한결').
 //
 // 패키징된 exe 는 fuse 때문에 Playwright 가 붙지 못하므로 `electron .` 으로 띄운다. 먼저 `npm run package`.
 import fs from 'node:fs';
@@ -27,17 +33,27 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD_MAIN = path.join(ROOT, '.vite', 'build', 'main.js');
 const FIXTURE_WIKI = path.join(ROOT, 'test', 'fixtures', 'wiki');
 const BUCKETS = ['overdue', 'thisWeek', 'chased', 'stale', 'other'];
-const VIEWS = ['sidebar', 'full', 'form', 'queue'];
+const VIEWS = ['sidebar', 'full', 'form', 'queue', 'context', 'feed', 'pending', 'search'];
+/** 내비를 눌러 찍는 3단계 화면 → 내비 testid · 화면 testid · 이름 */
+const STAGE3_VIEWS = {
+  context: ['nav-context', 'context-view', '맥락'],
+  feed: ['nav-feed', 'feed-view', '변경'],
+  pending: ['nav-pending', 'pending-view', '판단'],
+  search: ['nav-search', 'search-view', '검색'],
+};
 const WATCHDOG_MS = 120_000;
 
 const USAGE = `쓰기: node scripts/shot.mjs [--wiki <위키 경로>] [--today YYYY-MM-DD] [--out <폴더>]
-                          [--views sidebar,full,form,queue] [--task <taskId|제목 일부>] [--sample-queue]
+                          [--views ${VIEWS.join(',')}] [--task <taskId|제목 일부>] [--sample-queue]
+                          [--context "<실행 파일>|<창 제목>"] [--query <검색어>]
   --wiki          읽을 위키 (기본 test/fixtures/wiki)
   --today         오늘로 칠 날짜 (기본 실제 오늘)
   --out           스크린샷 폴더 (기본 test-results/shots)
-  --views         찍을 화면 (기본 sidebar,full,form,queue)
+  --views         찍을 화면 (기본 전부)
   --task          풀스크린에서 열 항목 ID 또는 제목 일부 (기본 사이드바 첫 항목)
-  --sample-queue  임시 데이터 폴더에 표본 대기열·실행 기록을 넣는다 (위키에는 쓰지 않음)`;
+  --sample-queue  임시 데이터 폴더에 표본 대기열·실행 기록을 넣는다 (위키에는 쓰지 않음)
+  --context       활성 창 대신 쓸 창 "<실행 파일>|<창 제목>" (맥락 리콜 확인용)
+  --query         검색 화면에 넣을 검색어 (기본 '한결')`;
 
 function fail(message) {
   console.error(`shot: ${message}`);
@@ -52,6 +68,8 @@ function parseArgs(argv) {
     views: [...VIEWS],
     task: undefined,
     sampleQueue: false,
+    context: undefined,
+    query: '한결',
   };
   for (let i = 0; i < argv.length; i++) {
     let key = argv[i];
@@ -83,6 +101,10 @@ function parseArgs(argv) {
       opts.views = VIEWS.filter((v) => list.includes(v));
     } else if (key === '--task') opts.task = take();
     else if (key === '--sample-queue') opts.sampleQueue = true;
+    else if (key === '--context') {
+      opts.context = take();
+      if (opts.context.indexOf('|') <= 0) fail('--context 는 "<실행 파일>|<창 제목>" 모양이어야 합니다');
+    } else if (key === '--query') opts.query = take();
     else fail(`모르는 인자: ${key}\n${USAGE}`);
   }
   if (!fs.existsSync(opts.wiki) || !fs.statSync(opts.wiki).isDirectory()) fail(`위키 폴더가 없습니다: ${opts.wiki}`);
@@ -259,6 +281,9 @@ async function main() {
   // claude 는 가짜(실패만 하는 모드)로 막아 둔다 — 스크린샷 도구가 진짜 claude 를 부를 일은 없다.
   env.WIKI_RADAR_CLAUDE = path.join(ROOT, 'test', 'fixtures', 'fake-claude.mjs');
   env.FAKE_CLAUDE_MODE = 'fail';
+  // 3단계 맥락 리콜: --context 를 주면 그 창을, 아니면 물려받은 값을 지운다(그때는 실제 활성 창을 읽는다)
+  if (opts.context) env.WIKI_RADAR_FAKE_WINDOW = opts.context;
+  else delete env.WIKI_RADAR_FAKE_WINDOW;
   const removeUserData = () => {
     try {
       fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -300,6 +325,13 @@ async function main() {
       .locator('[data-testid="week-track"], [data-testid="snapshot-error"]')
       .first()
       .waitFor({ state: 'visible', timeout: 30_000 });
+    if (opts.context) {
+      // 가짜 창이 안정(3초)되어 "지금 작업" 패널이 뜰 때까지
+      await sidebar
+        .getByTestId('context-panel')
+        .waitFor({ state: 'visible', timeout: 15_000 })
+        .catch(() => console.warn('shot: --context 의 창과 맞는 문서가 없어 "지금 작업" 패널이 뜨지 않았습니다'));
+    }
     await settle(sidebar);
     if (wants('sidebar')) {
       const p = path.join(opts.out, 'sidebar.png');
@@ -309,12 +341,15 @@ async function main() {
 
     const errorText = await textOfFirst(sidebar, 'snapshot-error');
     const queueLineText = await textOfFirst(sidebar, 'sidebar-queue');
+    const statusLineText = (await sidebar.locator('.sb-status').count())
+      ? (await sidebar.locator('.sb-status').first().innerText()).replace(/\s+/g, ' ').trim()
+      : undefined;
     const staleText = await textOfFirst(sidebar, 'bucket-stale');
 
     let detailTitle;
     let selected;
     let counts = {};
-    if (wants('full') || wants('form') || wants('queue')) {
+    if (opts.views.some((v) => v !== 'sidebar')) {
       // 풀스크린: 고른 항목(없으면 첫 항목)을 눌러 연다(항목이 없으면 풀스크린 전환 버튼)
       const describeRow = async (row) => ({
         id: await row.getAttribute('data-task-id'),
@@ -398,6 +433,30 @@ async function main() {
         await full.screenshot({ path: p });
         written.push(['반영 대기', p]);
       }
+
+      for (const [view, [navId, viewId, label]] of Object.entries(STAGE3_VIEWS)) {
+        if (!wants(view)) continue;
+        await full.getByTestId(navId).click();
+        await full.getByTestId(viewId).waitFor({ state: 'visible', timeout: 15_000 });
+        if (view === 'search') {
+          await full.getByTestId('search-input').fill(opts.query);
+          await full
+            .getByTestId('search-results')
+            .waitFor({ state: 'visible', timeout: 3_000 })
+            .catch(() => undefined);
+        }
+        if (view === 'context') {
+          await full
+            .getByTestId('page-preview')
+            .locator('.pp-body')
+            .waitFor({ state: 'visible', timeout: 3_000 })
+            .catch(() => undefined);
+        }
+        await settle(full);
+        const p = path.join(opts.out, `${view}.png`);
+        await full.screenshot({ path: p });
+        written.push([label, p]);
+      }
     }
 
     console.log(`위키: ${opts.wiki}`);
@@ -407,7 +466,8 @@ async function main() {
     if (selected) console.log(`선택 항목: ${selected.id} [${selected.bucket}]`);
     if (Object.keys(counts).length) console.log(`구간 수: ${BUCKETS.map((b) => `${b}=${counts[b] ?? '-'}`).join(' ')}`);
     if (staleText) console.log(`사이드바 정리 대상 구간: ${staleText}`);
-    if (queueLineText) console.log(`사이드바 상태 줄: ${queueLineText}`);
+    if (statusLineText) console.log(`사이드바 상태 줄: ${statusLineText}`);
+    else if (queueLineText) console.log(`사이드바 상태 줄: ${queueLineText}`);
     if (errorText) console.log(`오류 문구: ${errorText}`);
     if (consoleErrors.length) {
       console.error(`콘솔 에러 ${consoleErrors.length}건:`);

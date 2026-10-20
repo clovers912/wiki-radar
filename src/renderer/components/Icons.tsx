@@ -275,6 +275,49 @@ export const IconCheck = (p: IconProps) => (
   </Svg>
 );
 
+/** 검색(돋보기) — 3단계 */
+export const IconSearch = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-3.5-3.5" />
+  </Svg>
+);
+
+/** 변경(파동) — 3단계 */
+export const IconActivity = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 12h4l3-8 4 16 3-8h4" />
+  </Svg>
+);
+
+/** 판단(저울) — 3단계 */
+export const IconScale = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3v18" />
+    <path d="M7 21h10" />
+    <path d="M5 7h14" />
+    <path d="M5 7l-3 7a3 3 0 0 0 6 0z" />
+    <path d="M19 7l-3 7a3 3 0 0 0 6 0z" />
+  </Svg>
+);
+
+/** 맥락(과녁) — 3단계 */
+export const IconTarget = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1" />
+  </Svg>
+);
+
+/** 뒤로 */
+export const IconArrowLeft = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M19 12H5" />
+    <path d="M11 6l-6 6 6 6" />
+  </Svg>
+);
+
 /** 이름으로 고르는 아이콘(구간 머리·칩) */
 export const ICONS: Record<IconName, (p: IconProps) => ReactElement> = {
   clock: IconClock,

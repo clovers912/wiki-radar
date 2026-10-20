@@ -23,7 +23,20 @@ import {
   resolveDataDir,
 } from './config';
 import { installSecurityGuards, secureDefaultSession, secureWebPreferences } from './security';
-import { ReflectController, SnapshotService, broadcastSnapshot, registerIpc, type WindowControl } from './ipc';
+import {
+  ReflectController,
+  SnapshotService,
+  broadcastContext,
+  broadcastKnowledge,
+  broadcastQueue,
+  broadcastSnapshot,
+  registerIpc,
+  type WindowControl,
+} from './ipc';
+import { createWin32WindowReader, type WindowReader } from './activeWindow';
+import { ContextService } from './context';
+import { startContextWatcher } from './contextWatcher';
+import { KnowledgeService } from './knowledge';
 import { QueueStore } from './queue';
 import { ReflectHistory } from './reflect';
 import { createRetryBackoff, startDateWatcher, startWikiWatcher, type DateWatcher, type WikiWatcher } from './watcher';
@@ -54,9 +67,10 @@ function start(): void {
   let mode: WindowMode = 'sidebar';
   /** quit() 으로 끝내는 중인가. 아니면 창 닫기는 숨기기로 바뀐다 */
   let quitting = false;
-  /** 풀스크린 화면이 다 불러와졌는가(focusTask 를 보낼 수 있는가) */
+  /** 풀스크린 화면이 다 불러와졌는가(focusTask·focusPage 를 보낼 수 있는가) */
   let fullLoaded = false;
-  let pendingFocusTaskId: string | null = null;
+  /** 풀스크린이 불러와지기 전에 온 마지막 요청(채널별 하나). did-finish-load 뒤에 보낸다 */
+  const pendingToFull = new Map<string, string>();
   /** 마지막으로 사이드바를 제자리에 놓은 위치. 사용자가 옮기지 않았는지 알아보는 데 쓴다 */
   let sidebarPlacedAt: Rectangle | null = null;
   let wikiWatcher: WikiWatcher | null = null;
@@ -82,6 +96,41 @@ function start(): void {
     console.log(
       `${LOG} 데이터 폴더: ${dataDir} · claude: ${claude.path} (${claude.source}${claude.exists ? '' : ', 파일 없음'})`,
     );
+  }
+
+  // 3단계 지식 상태(색인·변경·판단). 스냅샷과 같은 시점에 다시 만든다.
+  const knowledge = new KnowledgeService({
+    wikiRoot: config.wikiRoot,
+    dataDir,
+    getToday,
+    onChange: broadcastKnowledge,
+    queue: queueStore,
+    onQueue: broadcastQueue,
+  });
+
+  // 맥락 리콜: 안정된 활성 창 → 관련 문서·업체·열린 할 일. 창 제목은 메모리에만 둔다(로그에 찍지 않는다).
+  let contextWatcher: { stop(): void } | null = null;
+  // snapshots 는 아래에서 만든다 — 맥락은 창이 안정된 뒤(시작 후 몇 초)에야 처음 쓴다
+  const context = new ContextService({
+    knowledge,
+    snapshots: { current: () => snapshots.current() },
+    wikiRoot: config.wikiRoot,
+    onChange: broadcastContext,
+  });
+
+  /** 활성 창 읽기를 준비하고 감시를 시작한다. 읽을 수 없으면 맥락 리콜만 꺼진 채로 둔다 */
+  async function startContextRecall(): Promise<void> {
+    const fake = config.fakeWindow;
+    const read: WindowReader | null = fake
+      ? // 테스트·스크린샷용: 우리 프로세스가 아닌 창처럼 보이게 pid 를 하나 다르게
+        () => ({ hwnd: 'fake', pid: process.pid + 1, exe: fake.exe, title: fake.title })
+      : await createWin32WindowReader((message) => console.warn(`${LOG} ${message}`));
+    if (!read || quitting) {
+      knowledge.setContextEnabled(false);
+      return;
+    }
+    knowledge.setContextEnabled(true);
+    contextWatcher = startContextWatcher({ read, selfPid: process.pid, onStable: (s) => context.setWindow(s) });
   }
 
   /** 부분 스냅샷(잠긴 파일 등)·재생성 실패는 2초 → 4초 → … → 1분 간격으로 다시 만들어 보낸다 */
@@ -115,7 +164,14 @@ function start(): void {
       return null;
     }
     broadcastSnapshot(snapshot);
+    rebuildKnowledge();
     return snapshot;
+  }
+
+  /** 색인·변경·판단을 다시 만들고, 바뀐 색인·할 일로 지금 창의 맥락도 다시 고른다 */
+  function rebuildKnowledge(): void {
+    knowledge.rebuild();
+    context.recompute();
   }
 
   const alive = (w: BrowserWindow | null): w is BrowserWindow => !!w && !w.isDestroyed();
@@ -258,11 +314,8 @@ function start(): void {
     });
     win.webContents.on('did-finish-load', () => {
       fullLoaded = true;
-      if (pendingFocusTaskId !== null) {
-        const id = pendingFocusTaskId;
-        pendingFocusTaskId = null;
-        win.webContents.send(IPC.focusTask, id);
-      }
+      for (const [channel, value] of pendingToFull) win.webContents.send(channel, value);
+      pendingToFull.clear();
     });
 
     // 풀스크린 닫기 → 종료가 아니라 사이드바로.
@@ -279,13 +332,18 @@ function start(): void {
 
   // ---- 모드 --------------------------------------------------------------
 
-  function sendFocusTask(taskId: string): void {
+  /** 풀스크린 창에 보낸다. 아직 불러오는 중이면 들고 있다가 did-finish-load 뒤에 */
+  function sendToFull(channel: string, value: string): void {
     if (!alive(full)) return;
     if (!fullLoaded || full.webContents.isLoading()) {
-      pendingFocusTaskId = taskId; // did-finish-load 뒤에 보낸다
+      pendingToFull.set(channel, value);
       return;
     }
-    full.webContents.send(IPC.focusTask, taskId);
+    full.webContents.send(channel, value);
+  }
+
+  function sendFocusTask(taskId: string): void {
+    sendToFull(IPC.focusTask, taskId);
   }
 
   function setMode(next: WindowMode, focusTaskId?: string): void {
@@ -337,6 +395,7 @@ function start(): void {
       return mode;
     },
     setMode,
+    focusPage: (relPath) => sendToFull(IPC.focusPage, relPath),
     togglePin,
     quit: quitApp,
   };
@@ -369,6 +428,8 @@ function start(): void {
     partialRetry.stop();
     dateWatcher?.stop();
     dateWatcher = null;
+    contextWatcher?.stop();
+    contextWatcher = null;
     void wikiWatcher?.close();
     wikiWatcher = null;
   });
@@ -386,6 +447,14 @@ function start(): void {
         refreshSnapshot: refreshAndBroadcast,
         queue: queueStore,
         reflect,
+        knowledge,
+        context,
+      });
+      // 감시는 시작 시 기존 파일을 알리지 않으므로 첫 색인은 여기서 만든다.
+      rebuildKnowledge();
+      void startContextRecall().catch((err: unknown) => {
+        knowledge.setContextEnabled(false);
+        console.warn(`${LOG} 맥락 리콜을 시작하지 못함:`, err instanceof Error ? err.message : String(err));
       });
 
       sidebar = createSidebar();

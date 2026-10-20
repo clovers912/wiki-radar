@@ -1,19 +1,31 @@
 // 사이드바 모드(폭 320, 화면 오른쪽 고정). 흘깃 보는 용도라 한 줄 제목만 보여 준다.
-// 머리는 끌어 옮기는 영역이고, 목록 영역만 스크롤한다. 맨 아래 상태 줄(시안 Main)은 2단계에서 "반영 N"만 둔다
-// (변경·판단은 3단계).
+// 머리는 끌어 옮기는 영역이고, 목록 영역만 스크롤한다. 맨 아래 상태 줄(시안 Main)은 변경 · 판단 · 반영(3단계 명세 §6).
 import { useMemo, useState, type ReactElement } from 'react';
 import type { Bucket, Snapshot, Task } from '../../shared/types';
-import { FOCUS_QUEUE_VIEW } from '../api';
-import { IconArchive, IconChevronRight, IconExpand, IconList, IconPin, IconPower, IconUpload } from '../components/Icons';
+import { FOCUS_FEED_VIEW, FOCUS_PENDING_VIEW, FOCUS_QUEUE_VIEW } from '../api';
+import {
+  IconActivity,
+  IconArchive,
+  IconChevronRight,
+  IconExpand,
+  IconList,
+  IconPin,
+  IconPower,
+  IconScale,
+  IconUpload,
+} from '../components/Icons';
 import { EmptyState, ErrorState, LoadingState, NoticeBar, PartialNote } from '../components/StateMessage';
 import { BucketHeading, TaskRow } from '../components/TaskRow';
 import { BreakNote, WeekTrack } from '../components/WeekTrack';
 import type { SnapshotHook } from '../hooks/useSnapshot';
+import { useContextInfo } from '../hooks/useContextInfo';
+import { useKnowledge } from '../hooks/useKnowledge';
 import { useNotice } from '../hooks/useNotice';
 import { useQueue } from '../hooks/useQueue';
 import { cls } from '../lib/cls';
 import { formatLongDate, localYmd } from '../lib/date';
 import { SIDEBAR_BUCKET_LIMIT, STALE_HINT, groupByBucket } from '../lib/tasks';
+import { ContextPanel } from './ContextPanel';
 
 /** 사이드바에 줄로 펼쳐 보이는 구간(오래 열림·기타는 한 줄 요약) */
 const LISTED_BUCKETS = ['overdue', 'thisWeek', 'chased'] as const satisfies readonly Bucket[];
@@ -110,10 +122,49 @@ function SidebarBody({ snapshot, onOpen }: { snapshot: Snapshot; onOpen: (taskId
   );
 }
 
+interface StatusLineProps {
+  queueCount: number;
+  /** 요약을 아직 못 받았으면 null(그 칸을 그리지 않는다) */
+  changes: number | null;
+  pending: number | null;
+  onOpen: (view: string, failure: string) => void;
+}
+
 /** 맨 아래 상태 줄(시안 Main 의 nav). 누르면 풀스크린의 그 화면이 열린다. 0이면 흐리게 */
-function StatusLine({ queueCount, onQueue }: { queueCount: number; onQueue: () => void }): ReactElement {
+function StatusLine({ queueCount, changes, pending, onOpen }: StatusLineProps): ReactElement {
+  const onQueue = () => onOpen(FOCUS_QUEUE_VIEW, '반영 대기 화면을 열지 못했습니다.');
   return (
     <nav className="sb-status" aria-label="다른 알림">
+      {changes !== null && (
+        <button
+          type="button"
+          className={cls('sb-status-item', changes === 0 && 'is-zero')}
+          data-testid="sb-status-feed"
+          data-count={changes}
+          aria-description={`읽지 않은 위키 변경 ${changes}건. 누르면 풀스크린의 변경 화면이 열립니다.`}
+          title="변경 화면 열기"
+          onClick={() => onOpen(FOCUS_FEED_VIEW, '변경 화면을 열지 못했습니다.')}
+        >
+          <IconActivity size={16} />
+          <span>변경</span>
+          <span className="sb-status-count">{changes}</span>
+        </button>
+      )}
+      {pending !== null && (
+        <button
+          type="button"
+          className={cls('sb-status-item', pending === 0 && 'is-zero')}
+          data-testid="sb-status-pending"
+          data-count={pending}
+          aria-description={`판단을 기다리는 항목 ${pending}건. 누르면 풀스크린의 판단 화면이 열립니다.`}
+          title="판단 화면 열기"
+          onClick={() => onOpen(FOCUS_PENDING_VIEW, '판단 화면을 열지 못했습니다.')}
+        >
+          <IconScale size={16} />
+          <span>판단</span>
+          <span className="sb-status-count">{pending}</span>
+        </button>
+      )}
       <button
         type="button"
         className={cls('sb-status-item', queueCount === 0 && 'is-zero')}
@@ -134,6 +185,8 @@ function StatusLine({ queueCount, onQueue }: { queueCount: number; onQueue: () =
 export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
   const { notice, run } = useNotice();
   const queue = useQueue();
+  const knowledge = useKnowledge();
+  const contextInfo = useContextInfo();
   // 사이드바 창은 항상 위(alwaysOnTop)로 열린다. 이후 값은 togglePin 의 결과를 따른다.
   const [pinned, setPinned] = useState(true);
   const snapshot = state.status === 'ready' ? state.snapshot : null;
@@ -149,8 +202,11 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
   const quit = (): void => {
     void run((api) => api.quit(), '종료하지 못했습니다.');
   };
-  const openQueue = (): void => {
-    void run((api) => api.setMode('full', FOCUS_QUEUE_VIEW), '반영 대기 화면을 열지 못했습니다.');
+  const openPreview = (relPath: string): void => {
+    void run((api) => api.openPreview(relPath), '문서를 열지 못했습니다.');
+  };
+  const openView = (view: string, failure: string): void => {
+    void run((api) => api.setMode('full', view), failure);
   };
 
   return (
@@ -188,10 +244,16 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
         </div>
       </header>
 
+      {contextInfo && <ContextPanel info={contextInfo} onOpenDoc={openPreview} onOpenTask={(id) => openFull(id)} />}
       {state.status === 'loading' && <LoadingState />}
       {state.status === 'error' && <ErrorState message={state.message} onRetry={reload} />}
       {snapshot && <SidebarBody snapshot={snapshot} onOpen={openFull} />}
-      <StatusLine queueCount={queue.items.length} onQueue={openQueue} />
+      <StatusLine
+        queueCount={queue.items.length}
+        changes={knowledge.summary?.changes ?? null}
+        pending={knowledge.summary?.pending ?? null}
+        onOpen={openView}
+      />
       <NoticeBar notice={notice} />
     </div>
   );
