@@ -45,6 +45,12 @@ class ParseTest(unittest.TestCase):
         self.assertIn('plain part', r.body)
         self.assertNotIn('html part', r.body)
 
+    def test_inline_images_are_not_attachments(self):
+        # 본문에 끼운 그림(Content-ID 로 본문이 참조)은 첨부가 아니다. 첫 실측 20통에서 첨부 220개 중 217개가 이것이었다
+        r = parse_message(samples.INLINE_IMAGES)
+        self.assertEqual([a.name for a in r.attachments], ['report.xls', 'note.pdf'])
+        self.assertIn('reply body', r.body)
+
     def test_broken_header(self):
         r = parse_message(samples.BROKEN_HEADER)
         self.assertIsNone(r.date)

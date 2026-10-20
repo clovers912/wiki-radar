@@ -159,8 +159,14 @@ def _payload(part: Message) -> bytes:
 
 
 def _is_attachment(part: Message) -> bool:
+    """첨부인가. 본문에 끼운 그림(Content-ID 로 본문이 참조, 보통 inline)은 이름이 있어도 첨부가 아니다
+    — 그룹웨어 실측(2026-10-20)에서 서명·인용 그림이 통마다 4~24개씩 붙어 있었다"""
     disp = (part.get('Content-Disposition') or '').lower()
-    return disp.startswith('attachment') or bool(part.get_filename())
+    if disp.startswith('attachment'):
+        return True
+    if part.get('Content-ID'):
+        return False
+    return bool(part.get_filename())
 
 
 def _clean_body(text: str) -> str:

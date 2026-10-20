@@ -100,6 +100,56 @@ MULTIPART_ATTACH = _crlf(
     '--BOUND--\n'
 )
 
+IMAGE_BYTES = b'\xff\xd8' + b'i' * 500
+NOTE_BYTES = b'%PDF' + b'n' * 300
+
+# 그룹웨어 실측 구조(2026-10-20, 보낸편지함 6통): 서명·인용 그림은 inline + Content-ID + 이름,
+# 진짜 첨부는 attachment. 마지막 파트는 Content-ID 없는 inline 문서(일부 메일 프로그램이 첨부를 이렇게 붙인다)
+INLINE_IMAGES = _crlf(
+    'From: yyw@kggroup.co.kr\n'
+    'To: kim@darakwon.co.kr\n'
+    'Subject: re: report\n'
+    'Date: Tue, 20 Oct 2026 11:00:00 +0900\n'
+    'Message-ID: <inl-0001@kggroup.co.kr>\n'
+    'MIME-Version: 1.0\n'
+    'Content-Type: multipart/mixed; boundary="BOUND"\n'
+    '\n'
+    '--BOUND\n'
+    'Content-Type: multipart/related; boundary="REL"\n'
+    '\n'
+    '--REL\n'
+    'Content-Type: text/plain; charset=utf-8\n'
+    '\n'
+    'reply body\n'
+    '--REL\n'
+    'Content-Type: image/jpeg; name="2026_1_20261020_123456789_12345.jpeg"\n'
+    'Content-Disposition: inline; filename="2026_1_20261020_123456789_12345.jpeg"\n'
+    'Content-ID: <img1@kggroup.co.kr>\n'
+    'Content-Transfer-Encoding: base64\n'
+    '\n'
+    + b64(IMAGE_BYTES) + '\n'
+    '--REL\n'
+    'Content-Type: image/jpeg; name="image001.jpg"\n'
+    'Content-ID: <image001.jpg@01D00000>\n'
+    'Content-Transfer-Encoding: base64\n'
+    '\n'
+    + b64(IMAGE_BYTES) + '\n'
+    '--REL--\n'
+    '--BOUND\n'
+    'Content-Type: application/octet-stream; name="report.xls"\n'
+    'Content-Disposition: attachment; filename="report.xls"\n'
+    'Content-Transfer-Encoding: base64\n'
+    '\n'
+    + b64(ATTACHMENT_BYTES) + '\n'
+    '--BOUND\n'
+    'Content-Type: application/pdf; name="note.pdf"\n'
+    'Content-Disposition: inline; filename="note.pdf"\n'
+    'Content-Transfer-Encoding: base64\n'
+    '\n'
+    + b64(NOTE_BYTES) + '\n'
+    '--BOUND--\n'
+)
+
 BROKEN_HEADER = _crlf(
     'Subject: no date no from\n'
     '\n'
