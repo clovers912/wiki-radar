@@ -198,5 +198,75 @@ class PromptCliTest(_CliTestBase):
         self.check_guided(*self.run_with(getpass_err=EOFError()))
 
 
+class JudgeCliTest(_CliTestBase):
+    """--judge · --judge-only (명세 §10.7)"""
+    HEAD = '## 메일 회신 대기 (브리핑 자동 적재)'
+
+    def setUp(self):
+        super().setUp()
+        self.server.boxes['INBOX'].messages = [(1, {'\\Seen'}, None, make_raw('<a@x>', subject='비밀 견적 요청'))]
+        self.todo = self.vault / '_private' / 'mgmt' / '내 할 일.md'
+        self.todo.parent.mkdir(parents=True)
+        self.todo.write_text(f'# 내 할 일\n\n{self.HEAD}\n', encoding='utf-8')
+
+    def lines(self):
+        return self.todo.read_text(encoding='utf-8').split(self.HEAD, 1)[1].strip().splitlines()
+
+    def test_without_judge_todo_untouched(self):
+        before = self.todo.read_bytes()
+        code, _ = self.main(tty=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.todo.read_bytes(), before)
+        self.assertFalse((self.data / 'judge.json').exists())
+
+    def test_judge_after_collect(self):
+        code, out = self.main('--judge', tty=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.lines()), 1)
+        self.assertIn('회신: 비밀 견적 요청', self.lines()[0])
+        self.assertIn('회신 대기 +1', out)
+        self.assertNotIn('비밀', out)
+        last = self.log('run.log').strip().splitlines()[-1]
+        self.assertIn('judge:+1/-0', last)
+        self.assertNotIn('비밀', last)
+
+    def test_judge_only_needs_no_server_or_password(self):
+        self.main(tty=True)  # 메일만 받아 둔다(계정 저장)
+        (self.data / 'credential.bin').unlink()
+        self.connects.clear()
+        code, out = self.main('--judge-only')
+        self.assertEqual(code, 0)
+        self.assertEqual(self.connects, [])
+        self.assertEqual(len(self.lines()), 1)
+
+    def test_judge_only_without_account(self):
+        code, _ = self.main('--judge-only')
+        self.assertEqual(code, 5)
+        self.assertEqual(self.connects, [])
+
+    def test_judge_dry_run_writes_nothing(self):
+        self.main(tty=True)
+        before = self.todo.read_bytes()
+        code, out = self.main('--judge', '--dry-run')
+        self.assertEqual(code, 0)
+        self.assertIn('회신 대기 +1', out)
+        self.assertEqual(self.todo.read_bytes(), before)
+        self.assertFalse((self.data / 'judge.json').exists())
+
+    def test_judge_failure_is_exit_1(self):
+        self.todo.write_text('# 내 할 일\n', encoding='utf-8')
+        code, out = self.main('--judge', tty=True)
+        self.assertEqual(code, 1)
+        self.assertIn('절이 없어', out)
+
+    def test_done_folder_closes_line(self):
+        self.main('--judge', tty=True)
+        self.server.boxes['INBOX/&1ozC4MZEuMw-'] = Box(messages=[(5, set(), None, make_raw('<a@x>', subject='비밀 견적 요청'))])
+        code, out = self.main('--judge')
+        self.assertEqual(code, 0)
+        self.assertTrue(self.lines()[0].startswith('- [x] '))
+        self.assertIn('닫음 1', out)
+
+
 if __name__ == '__main__':
     unittest.main()

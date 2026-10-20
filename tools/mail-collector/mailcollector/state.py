@@ -34,7 +34,7 @@ def load_state(path: Path) -> tuple[dict, str | None]:
         return empty_state(), f'state.json 이 깨져 있어 처음부터 받습니다(원래 파일은 {broken.name}, 원인: {err})'
 
 
-def _replace(src: str, dst: Path) -> None:
+def replace_with_retry(src: str, dst: Path) -> None:
     """윈도우에서는 백신·동기화 프로그램이 state.json 을 잠깐 잡고 있으면 교체가 거부된다(WinError 5).
     잠시 기다려 몇 번 다시 시도하고, 그래도 안 되면 그 오류를 그대로 던진다"""
     for attempt in range(REPLACE_TRIES):
@@ -56,7 +56,7 @@ def save_state(path: Path, state: dict) -> None:
             f.write('\n')
             f.flush()
             os.fsync(f.fileno())
-        _replace(tmp, path)
+        replace_with_retry(tmp, path)
     except BaseException:
         try:
             os.remove(tmp)

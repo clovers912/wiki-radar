@@ -4,6 +4,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File install_schedule.ps1 [-StartHour 7] [-EndHour 19] [-IntervalMin 60] [-RunNow]
 #   ... -Show     만들 작업의 정의만 보여 준다(등록하지 않는다)
 #   ... -Remove   등록한 작업을 지운다
+#   ... -Judge    받은 뒤 회신 대기 줄을 할 일 파일에 붙인다(collect.py --judge, 명세 §10)
 #
 # 먼저 터미널에서 한 번 collect.py 를 실행해 계정·비밀번호를 저장해 둔다(작업 스케줄러에서는 묻지 못한다 — 종료 코드 5).
 param(
@@ -12,7 +13,8 @@ param(
     [int]$IntervalMin = 60,
     [switch]$RunNow,
     [switch]$Show,
-    [switch]$Remove
+    [switch]$Remove,
+    [switch]$Judge
 )
 $ErrorActionPreference = 'Stop'
 $TaskName = 'wiki-radar-mail-collector'
@@ -35,6 +37,7 @@ $collect = Join-Path $PSScriptRoot 'collect.py'
 $pyw = (Get-Command pyw.exe -ErrorAction SilentlyContinue).Source
 if (-not $pyw) { throw 'pyw.exe(파이썬 런처)를 찾지 못했습니다' }
 $arguments = "-3 -X utf8 `"$collect`""
+if ($Judge) { $arguments += ' --judge' }
 $at = (Get-Date).Date.AddHours($StartHour)
 
 $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At $at

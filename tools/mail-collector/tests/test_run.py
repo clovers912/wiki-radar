@@ -275,5 +275,26 @@ class ReviewFixRunTest(_RunTestBase):
         self.assertEqual([(f.name, f.server_count, f.written) for f in partial.folders], [('INBOX', 2, 1)])
 
 
+class DoneFolderRunTest(_RunTestBase):
+    """회신완료 폴더(명세 §10.4 ②): 거기서 본 메일의 mail_key 를 결과에 남긴다 — 이미 다른 폴더에서 받아 둔 메일이어도"""
+
+    def test_done_folder_keys(self):
+        from mailcollector.parse import parse_message
+        from mailcollector.render import mail_key
+        server = FakeServer({
+            'INBOX': Box(messages=[msg(1, '<a@x>'), msg(2, '<b@x>')]),
+            'INBOX/&1ozC4MZEuMw-': Box(messages=[msg(7, '<a@x>')]),
+        })
+        res = self.go(server)
+        self.assertEqual(len(self.files()), 2)
+        want = mail_key(parse_message(make_raw('<a@x>')), 'INBOX/&1ozC4MZEuMw-', 1, 7)
+        self.assertEqual(res.done_keys, {want})
+
+    def test_done_folder_name_is_last_segment(self):
+        server = FakeServer({'INBOX/&1ozC4MZEuMzVaA-': Box(messages=[msg(1, '<a@x>')]),
+                             '&1ozC4MZEuMw-/sub': Box(messages=[msg(1, '<b@x>')])})
+        self.assertEqual(self.go(server).done_keys, set())
+
+
 if __name__ == '__main__':
     unittest.main()

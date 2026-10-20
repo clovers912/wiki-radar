@@ -14,6 +14,7 @@ from .render import mail_key, render
 from .state import load_state, save_state
 
 MAX_RETRY = 3
+DONE_FOLDER = '회신완료'  # 이 이름의 폴더로 옮긴 메일은 회신이 끝난 것(확정 결정 Q3)
 
 
 @dataclass
@@ -32,6 +33,7 @@ class RunResult:
     failed: int = 0
     warnings: list = field(default_factory=list)
     errors: list = field(default_factory=list)  # 실패한 통: '<폴더> UID <n>: <오류 종류>' (제목·주소·본문 없음)
+    done_keys: set = field(default_factory=set)  # 이번 실행에서 「회신완료」 폴더에서 본 메일의 mail_key(명세 §10.4)
 
 
 class _Writer:
@@ -71,10 +73,13 @@ class _Writer:
             f.write(text)
 
 
-def _one(f: Fetched, *, writer: _Writer, rules, own: str, sent: bool, folder, uidvalidity: int, today: date) -> bool:
-    """한 통을 쓴다. 새로 썼으면 True, 이미 있으면 False. 실패는 예외."""
+def _one(f: Fetched, *, writer: _Writer, rules, own: str, sent: bool, folder, uidvalidity: int, today: date,
+         done: set | None = None) -> bool:
+    """한 통을 쓴다. 새로 썼으면 True, 이미 있으면 False. 실패는 예외. done 을 주면 그 메일의 키를 넣는다."""
     rec = parse_message(f.raw)
     key = mail_key(rec, folder.raw, uidvalidity, f.uid)
+    if done is not None:
+        done.add(key)
     bucket = bucket_of(rec.from_addr, rules, own, sent)
     rel, text = render(rec, bucket=bucket, imap_folder=folder.name, flagged='\\flagged' in f.flags,
                        seen='\\seen' in f.flags, internaldate=f.internaldate, key=key, today=today)
@@ -145,6 +150,7 @@ def run(client: MailClient, *, vault: Path, state_path: Path, own: str, since: d
             continue
 
         sent = is_sent(folder)
+        done = result.done_keys if folder.name.rsplit('/', 1)[-1].strip() == DONE_FOLDER else None
         for i in range(0, len(todo), batch):
             chunk = todo[i:i + batch]
             fetched = client.fetch(chunk)  # 접속 오류는 밖으로 — 앞 묶음까지는 저장돼 있다
@@ -165,7 +171,7 @@ def run(client: MailClient, *, vault: Path, state_path: Path, own: str, since: d
             for f in fetched:
                 try:
                     if _one(f, writer=writer, rules=rules, own=own, sent=sent, folder=folder,
-                            uidvalidity=uidvalidity, today=today):
+                            uidvalidity=uidvalidity, today=today, done=done):
                         fr.written += 1
                     else:
                         fr.skipped += 1

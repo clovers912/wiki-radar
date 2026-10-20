@@ -19,6 +19,7 @@ from pathlib import Path
 
 from mailcollector import credential
 from mailcollector.client import ImapClient
+from mailcollector.judge import run_judge
 from mailcollector.run import RunResult, run
 
 HOST = 'mail.kggroup.co.kr'
@@ -133,6 +134,19 @@ def _account(ddir: Path, args, interactive: bool) -> tuple[str, str]:
     return user, credential.unprotect(cred.read_bytes()).decode('utf-8')
 
 
+_REASON = {'sent': '내 메일', 'skip-from': '자동 발신', 'skip': '제외 낱말', 'replied': '이미 답장', 'not-addressed': '단체 메일', 'none': '해당 없음', 'exists': '이미 줄 있음', 'same-thread': '같은 스레드', 'no-mail-field': '경로 못 넣음', 'done-folder': '회신완료 폴더'}
+
+
+def _judge(vault: Path, ddir: Path, user: str, today: date, dry_run: bool, done_keys) -> tuple[int, str]:
+    """회신 대기 판단(명세 §10). 화면·로그에는 개수만"""
+    jr = run_judge(vault=vault, data_dir=ddir, own=user, today=today, dry_run=dry_run, done_keys=done_keys)
+    for w in jr.warnings:
+        print(f'경고: {w}')
+    skipped = ' · '.join(f'{_REASON.get(k, k)} {v}' for k, v in sorted(jr.reasons.items()) if not k.endswith('-added'))
+    print(f'{jr.summary()}' + (f' · 건너뜀 {skipped}' if skipped else '') + (' (dry-run: 쓰지 않음)' if dry_run else ''))
+    return (1 if jr.failed else 0), f'judge:+{jr.added}/-{jr.closed}' + ('!' if jr.failed else '')
+
+
 def _parse_args(argv):
     ap = argparse.ArgumentParser(description='KG그룹웨어 메일을 볼트 raw/mail 로 받는다(서버는 읽기만).')
     ap.add_argument('--vault', type=Path, default=None)
@@ -144,6 +158,8 @@ def _parse_args(argv):
     ap.add_argument('--user', default=None)
     ap.add_argument('--host', default=HOST)
     ap.add_argument('--port', type=int, default=PORT)
+    ap.add_argument('--judge', action='store_true', help='받은 뒤 회신 대기 줄을 할 일 파일에 붙인다(명세 §10)')
+    ap.add_argument('--judge-only', action='store_true', help='서버에 접속하지 않고 볼트 메일로만 판단한다')
     return ap.parse_args(argv)
 
 
@@ -167,7 +183,16 @@ def main(argv=None, *, client_factory=ImapClient, stdin_isatty=None, today: date
     client = None
     # run 이 채워 가는 결과 — 접속이 중간에 끊겨도 그때까지의 폴더별 서버 통수를 run.log 에 남긴다(가이드 §8)
     partial = RunResult()
+    vault = args.vault or default_vault()
     try:
+        if args.judge_only:
+            user = (_load_config(ddir / 'config.json').get('user') or '').strip()
+            if not user:
+                print('계정 주소가 없습니다 — 먼저 한 번 수집해 계정을 저장하세요: py -3 -X utf8 tools/mail-collector/collect.py')
+                code = 5
+                return code
+            code, summary = _judge(vault, ddir, user, today, args.dry_run, frozenset())
+            return code
         try:
             user, pw = _account(ddir, args, interactive)
         except NoCredential as err:
@@ -179,7 +204,6 @@ def main(argv=None, *, client_factory=ImapClient, stdin_isatty=None, today: date
             print('비밀번호를 저장했습니다.')
             return code
 
-        vault = args.vault or default_vault()
         since = args.since or (today - timedelta(days=DEFAULT_DAYS))
         try:
             client = client_factory(args.host, args.port, user, pw)
@@ -201,6 +225,10 @@ def main(argv=None, *, client_factory=ImapClient, stdin_isatty=None, today: date
         for f in result.folders:
             print(f'  {f.name}: 서버 {f.server_count}통 · 받을 것 {f.pending} · 새로 씀 {f.written} · 이미 있음 {f.skipped} · 실패 {f.failed}')
         summary = ' '.join(f'{f.name}:{f.server_count}/+{f.written}' for f in result.folders)
+        if args.judge:
+            jcode, jsummary = _judge(vault, ddir, user, today, args.dry_run, frozenset(result.done_keys))
+            code = max(code, jcode)
+            summary += ' ' + jsummary
         if args.dry_run:
             summary += ' dry-run'
         return code
