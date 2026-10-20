@@ -11,6 +11,7 @@ npm start            # 개발 실행 (Vite 개발 서버 + Electron)
 npm run check        # 타입 검사 + 단위 테스트
 npm run package      # 빌드(.vite/) + 패키징(out/)
 npm run e2e:only     # 빌드된 .vite/ 로 스모크 테스트 (먼저 npm run package)
+npm run test:mail    # 메일 수집기(tools/mail-collector, 파이썬) 단위 테스트
 node scripts/shot.mjs --today 2026-09-23 --sample-queue --context "EXCEL.EXE|한결케미칼 견적.xlsx - Excel"   # 테스트 사본 스크린샷(sidebar·full·form·queue·context·feed·pending·search, 먼저 npm run package)
 ```
 
@@ -20,6 +21,7 @@ node scripts/shot.mjs --today 2026-09-23 --sample-queue --context "EXCEL.EXE|한
 - `src/preload/` contextBridge로 `window.radar`(`RadarAPI`)만 노출.
 - `src/renderer/` React 화면. Node·파일 접근 없음. `window.radar`만 쓴다.
 - `src/shared/` 세 쪽이 공유하는 타입·상수. 순수 타입/상수만.
+- `tools/mail-collector/` 메일 수집기(파이썬 표준 라이브러리, 명세 `docs/mail-collector-contract.md`). IMAP 은 읽기만, 볼트에는 `raw/mail/` 새 파일만 쓴다. 실제 서버 실행은 소유자가 한다(README 순서).
 - `test/fixtures/wiki/` 테스트용 위키 사본(샘플 데이터). 실제 위키 내용을 복사해 넣지 않는다.
 
 ## 반드시 지킬 것

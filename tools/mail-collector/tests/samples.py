@@ -1,0 +1,114 @@
+# 시험용 표본 메일(고정 바이트). 실제 메일 내용을 넣지 않는다 — 전부 지어낸 것이다.
+# 파일로 두지 않는 이유: git 의 줄바꿈 변환이 바이트를 바꾸지 못하게(원문은 CRLF).
+import base64
+import hashlib
+
+
+def _crlf(text: str) -> bytes:
+    return text.replace('\n', '\r\n').encode('utf-8')
+
+
+def b64(data: bytes) -> str:
+    return base64.b64encode(data).decode('ascii')
+
+
+PLAIN_UTF8 = _crlf(
+    'From: =?utf-8?B?' + b64('김담당'.encode('utf-8')) + '?= <kim@darakwon.co.kr>\n'
+    'To: yyw@kggroup.co.kr\n'
+    'Cc: "박팀장" <park@kggroup.co.kr>, lee@kggroup.co.kr\n'
+    'Subject: =?utf-8?B?' + b64('견적 요청'.encode('utf-8')) + '?=\n'
+    'Date: Mon, 19 Oct 2026 00:30:00 +0000\n'
+    'Message-ID: <plain-0001@darakwon.co.kr>\n'
+    'In-Reply-To: <prev-0001@kggroup.co.kr>\n'
+    'References: <root-0001@kggroup.co.kr> <prev-0001@kggroup.co.kr>\n'
+    'MIME-Version: 1.0\n'
+    'Content-Type: text/plain; charset=utf-8\n'
+    'Content-Transfer-Encoding: base64\n'
+    '\n'
+    + b64('안녕하세요.\n첨부 확인 부탁드립니다.\n'.encode('utf-8')) + '\n'
+)
+
+HTML_ONLY = _crlf(
+    'From: sender@example.com\n'
+    'To: yyw@kggroup.co.kr\n'
+    'Subject: html\n'
+    'Date: Mon, 19 Oct 2026 09:00:00 +0900\n'
+    'Message-ID: <html-0001@example.com>\n'
+    'MIME-Version: 1.0\n'
+    'Content-Type: text/html; charset=utf-8\n'
+    '\n'
+    '<html><head><style>p{color:red}</style><script>alert(1)</script></head>'
+    '<body><p>a</p><p>b &amp; c</p><div>d<br>e</div></body></html>\n'
+)
+
+KS_C_5601 = _crlf(
+    'From: =?ks_c_5601-1987?B?' + b64('유밥'.encode('cp949')) + '?= <a@ubob.co.kr>\n'
+    'To: yyw@kggroup.co.kr\n'
+    'Subject: =?ks_c_5601-1987?B?' + b64('과정 공급 안내'.encode('cp949')) + '?=\n'
+    'Date: Tue, 20 Oct 2026 10:00:00 +0900\n'
+    'Message-ID: <ksc-0001@ubob.co.kr>\n'
+    'MIME-Version: 1.0\n'
+    'Content-Type: text/plain; charset="ks_c_5601-1987"\n'
+    'Content-Transfer-Encoding: base64\n'
+    '\n'
+    + b64('안녕하세요 유밥입니다.'.encode('cp949')) + '\n'
+)
+
+# 문자 집합 선언 없는 8비트 cp949 본문 + 깨진 encoded-word 제목
+NO_CHARSET = (
+    b'From: a@example.com\r\n'
+    b'To: yyw@kggroup.co.kr\r\n'
+    b'Subject: =?utf-8?B?***?=\r\n'
+    b'Date: Tue, 20 Oct 2026 10:00:00 +0900\r\n'
+    b'Message-ID: <nocs-0001@example.com>\r\n'
+    b'Content-Type: text/plain\r\n'
+    b'Content-Transfer-Encoding: 8bit\r\n'
+    b'\r\n'
+    + '선언 없는 한글'.encode('cp949') + b'\r\n'
+)
+
+ATTACHMENT_BYTES = b'x' * 1234
+ATTACHMENT_SHA12 = hashlib.sha256(ATTACHMENT_BYTES).hexdigest()[:12]
+
+MULTIPART_ATTACH = _crlf(
+    'From: kim@darakwon.co.kr\n'
+    'To: yyw@kggroup.co.kr\n'
+    'Subject: report\n'
+    'Date: Tue, 20 Oct 2026 10:00:00 +0900\n'
+    'Message-ID: <att-0001@darakwon.co.kr>\n'
+    'MIME-Version: 1.0\n'
+    'Content-Type: multipart/mixed; boundary="BOUND"\n'
+    '\n'
+    '--BOUND\n'
+    'Content-Type: multipart/alternative; boundary="ALT"\n'
+    '\n'
+    '--ALT\n'
+    'Content-Type: text/plain; charset=utf-8\n'
+    '\n'
+    'plain part\n'
+    '--ALT\n'
+    'Content-Type: text/html; charset=utf-8\n'
+    '\n'
+    '<p>html part</p>\n'
+    '--ALT--\n'
+    '--BOUND\n'
+    'Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\n'
+    'Content-Disposition: attachment; filename*=utf-8\'\'%EB%B3%B4%EA%B3%A0%EC%84%9C.xlsx\n'
+    'Content-Transfer-Encoding: base64\n'
+    '\n'
+    + b64(ATTACHMENT_BYTES) + '\n'
+    '--BOUND--\n'
+)
+
+BROKEN_HEADER = _crlf(
+    'Subject: no date no from\n'
+    '\n'
+    'body\n'
+)
+
+
+def long_body(n: int) -> bytes:
+    return _crlf(
+        'From: a@example.com\nSubject: long\nMessage-ID: <long@example.com>\n'
+        'Content-Type: text/plain; charset=utf-8\n\n'
+    ) + (b'a' * n) + b'\x00\x1b'
