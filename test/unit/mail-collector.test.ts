@@ -92,9 +92,12 @@ function filesUnder(root: string): string[] {
 }
 
 describe('보관소', () => {
-  it('메일함이 읽는 곳은 앱 데이터 메일 보관소 하나(위키 raw/mail 은 읽지 않는다)', () => {
+  it('메일함이 읽는 곳은 앱 데이터 메일 보관소 + 위키(IMAP 수집기가 쌓는 볼트 raw/mail — 읽기만)', () => {
     const data = tmp('radar-collect-data-');
-    expect(mailBaseList(data)).toEqual([path.join(data, 'mail-store')]);
+    const wiki = tmp('radar-collect-wiki-');
+    expect(mailBaseList(data, wiki)).toEqual([path.join(data, 'mail-store'), path.resolve(wiki)]);
+    // 위키가 없으면(「위키 없음」) 보관소만
+    expect(mailBaseList(data, null)).toEqual([path.join(data, 'mail-store')]);
   });
 
   it('수집 상태 파일: seen 저장·다시 읽기, 깨진 파일은 옆에 남기고 새로', () => {
@@ -132,7 +135,7 @@ describe('수집기', () => {
     expect(st.state).toBe('idle');
     expect(st.lastCount).toBe(1);
     expect(st.store.newMail).toBe(path.join(data, 'mail-store'));
-    expect(c.mailBases()).toEqual([path.join(data, 'mail-store')]);
+    expect(c.mailBases()).toEqual([path.join(data, 'mail-store'), path.resolve(wiki)]);
     // 옛 메일은 복사하지 않았다 — 보관소에는 새로 받은 메일(+첨부)만, 위키는 그대로
     expect(filesUnder(storeMailRoot(data)).filter((f) => !f.startsWith('_original/')).every((f) => f.includes('새 문의'))).toBe(true);
     expect(filesUnder(path.join(wiki, 'raw', 'mail'))).toEqual(wikiFilesBefore);

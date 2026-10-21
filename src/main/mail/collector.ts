@@ -87,9 +87,9 @@ export class MailCollector {
 
   // ---- 읽는 곳 --------------------------------------------------------------------------
 
-  /** 메일함에 주는 기준 폴더 목록 — 앱 데이터 메일 보관소 하나 */
+  /** 메일함에 주는 기준 폴더 목록 — 앱 데이터 메일 보관소 + 위키(볼트 raw/mail) */
   mailBases(): string[] {
-    return mailBaseList(this.deps.dataDir);
+    return mailBaseList(this.deps.dataDir, this.deps.wikiRoot());
   }
 
   // ---- 수명 ------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 // 메일 보관소(docs/stage2.15-contract.md §A-1~3 — 2026-10-20 고침). electron 을 import 하지 않는 순수 모듈이다.
 //
 // - 보관소: <데이터>/mail-store/raw/mail/… — 메일은 여기에만 있다. 옛 위키 raw/mail 과 같은 모양이라 메일 경로(`raw/mail/…`)·
-//   색인·상태 키·위키 문서의 옛 링크가 그대로다. Radar 는 위키 raw/mail 을 읽지 않는다(2026-10-20 소유자가 옛 메일을 손으로 옮김).
+//   색인·상태 키·위키 문서의 옛 링크가 그대로다. 위키 raw/mail 도 읽는다(IMAP 수집기가 쌓는 곳 — 2026-10-21 이 포크에서 되살림).
 // - 수집 상태 mail-collect.json: 받은 UIDL(seen)·마지막 회차.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -125,9 +125,12 @@ export class MailCollectState {
   }
 }
 
-/** 메일함에 주는 기준 폴더 목록 — 앱 데이터 메일 보관소 하나 */
-export function mailBaseList(dataDir: string): string[] {
-  return [mailStoreBase(dataDir)];
+/**
+ * 메일함에 주는 기준 폴더 목록 — 앱 데이터 메일 보관소, 그리고 위키(볼트 raw/mail). 볼트 raw/mail 은 IMAP 수집기
+ * (tools/mail-collector)가 쌓는다(소유자 결정 2026-10-21). 앱은 거기에 쓰지 않고 읽기만 한다.
+ */
+export function mailBaseList(dataDir: string, wikiRoot: string | null): string[] {
+  return wikiRoot ? [mailStoreBase(dataDir), path.resolve(wikiRoot)] : [mailStoreBase(dataDir)];
 }
 
 /** 위키 수집기 state.json 의 seen(받은 UIDL). 없거나 깨졌으면 [] */

@@ -222,7 +222,8 @@ export function resolveMailIn(input: ResolveInput): MailInResolved {
       user: userField(account, mi.user),
       intervalMinutes: resolveField(null, mi.intervalMinutes, tm.intervalMinutes, MAIL_IN_INTERVAL_DEFAULT),
       firstDate: resolveField(null, mi.firstDate, undefined, undefined),
-      enabled: resolveField(null, mi.enabled, undefined, true),
+      // 기본은 꺼짐(소유자 결정 2026-10-21): 메일은 IMAP 수집기(tools/mail-collector)가 볼트 raw/mail 에 쌓는다
+      enabled: resolveField(null, mi.enabled, undefined, false),
     },
     account,
     secret: secretView(input, 'mailIn.pass', account),

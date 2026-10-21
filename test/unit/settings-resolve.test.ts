@@ -53,7 +53,8 @@ describe('메일 받기(POP3)', () => {
     expect(r.fields.port).toMatchObject({ value: 2995, source: 'user' });
     expect(r.fields.ssl).toMatchObject({ value: true, source: 'builtin' });
     expect(r.fields.intervalMinutes).toMatchObject({ value: 15, source: 'team' });
-    expect(r.fields.enabled).toMatchObject({ value: true, source: 'builtin' });
+    // 이 포크는 기본 꺼짐(메일은 IMAP 수집기가 볼트에 쌓는다)
+    expect(r.fields.enabled).toMatchObject({ value: false, source: 'builtin' });
     expect(r.fields.firstDate.source).toBe('none');
   });
 

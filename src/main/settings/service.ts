@@ -214,7 +214,7 @@ export class SettingsService {
   collectSettings(): { enabled: boolean; intervalMinutes: number; firstDate?: string } {
     const f = resolveMailIn(this.resolveInput()).fields;
     const out: { enabled: boolean; intervalMinutes: number; firstDate?: string } = {
-      enabled: f.enabled.value !== false,
+      enabled: f.enabled.value === true,
       intervalMinutes: typeof f.intervalMinutes.value === 'number' ? f.intervalMinutes.value : 10,
     };
     if (typeof f.firstDate.value === 'string' && f.firstDate.value) out.firstDate = f.firstDate.value;
