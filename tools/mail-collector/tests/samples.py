@@ -174,6 +174,95 @@ RAW_8BIT_DISPOSITION = _crlf(
     '--BOUND--\n'
 )
 
+# 그룹웨어 실측(2026-10-20): 글자 본문(text/plain) 칸에 HTML 원문을 넣어 보낸다 — 맨 앞에 수신 확인용 1×1 그림,
+# 그다음 <p style> 문단. 2,089통 중 약 1,100통
+_TRACK = ('<img src="https://gw.example.com/mail/mailNotifyCon/recipientMail.do?q=AAAA" '
+          'style="display:none;" alt="" width="1" height="1" border="0" />')
+PLAIN_IS_HTML = _crlf(
+    'From: sender@example.com\n'
+    'Subject: plain is html\n'
+    'Message-ID: <pih-0001@example.com>\n'
+    'Content-Type: text/plain; charset=utf-8\n'
+    '\n'
+    + _TRACK + '<p style="margin: 0px;">첫 문단 &amp; 둘</p><p style="margin: 0px;"><br></p>'
+    '<div><span style="font-family: 맑은 고딕;">둘째 문단</span></div>\n'
+)
+
+# 같은 경우에 HTML 칸도 있으면 그쪽을 읽는다
+PLAIN_IS_HTML_ALT = _crlf(
+    'From: sender@example.com\n'
+    'Subject: alt\n'
+    'Message-ID: <pih-0002@example.com>\n'
+    'Content-Type: multipart/alternative; boundary="B"\n'
+    '\n'
+    '--B\n'
+    'Content-Type: text/plain; charset=utf-8\n'
+    '\n'
+    + _TRACK + '<p style="margin: 0px;">plain 칸</p>\n'
+    '--B\n'
+    'Content-Type: text/html; charset=utf-8\n'
+    '\n'
+    '<html><body>' + _TRACK + '<p>html 칸</p></body></html>\n'
+    '--B--\n'
+)
+
+# 글자 본문 칸에 편집기(DEXT5) 스타일 규칙이 글자로 남아 온다 — 실측 약 200통
+_CSS = ('#dext_body { cursor:text; margin:10px; font-family:맑은 고딕; font-size:11pt; }'
+        '#dext_body p { line-height:1.2; margin-top:0px; margin-bottom:0px; }')
+PLAIN_CSS = _crlf(
+    'From: sender@example.com\n'
+    'Subject: css\n'
+    'Message-ID: <css-0001@example.com>\n'
+    'Content-Type: text/plain; charset=utf-8\n'
+    '\n'
+    '제목줄' + _CSS + '본문 내용입니다.\n'
+    '{과정명} 자리는 그대로 둡니다.\n'
+)
+
+# 다른 편집기: ; 없는 선언 · [속성] 선택자. 글자 본문에 꺾쇠로 남은 수신 확인 주소(실측 75통)
+PLAIN_CSS_2 = _crlf(
+    'From: sender@example.com\n'
+    'Subject: css2\n'
+    'Message-ID: <css-0003@example.com>\n'
+    'Content-Type: text/plain; charset=utf-8\n'
+    '\n'
+    'table p,table.cui-pasted-table td,table.cui-pasted-table th{line-height:normal}'
+    'div[data-cui-alt-image],img[data-cui-alt-image]{background:url("data:image/png;base64,AAAA")}'
+    '본문입니다.\n'
+    '\n'
+    ' <https://gw.example.com/mail/mailNotifyCon/recipientMail.do?q=AAAA=>\n'
+    '끝 {시간: 3} 그대로\n'
+)
+
+PLAIN_CSS_ALT = _crlf(
+    'From: sender@example.com\n'
+    'Subject: css alt\n'
+    'Message-ID: <css-0002@example.com>\n'
+    'Content-Type: multipart/alternative; boundary="B"\n'
+    '\n'
+    '--B\n'
+    'Content-Type: text/plain; charset=utf-8\n'
+    '\n'
+    '제목줄' + _CSS + 'plain 칸\n'
+    '--B\n'
+    'Content-Type: text/html; charset=utf-8\n'
+    '\n'
+    '<html><head><style>' + _CSS + '</style></head><body><p>html 칸</p></body></html>\n'
+    '--B--\n'
+)
+
+# 진짜 글자 본문 — 꺾쇠 주소·부등호·중괄호가 있어도 HTML 로 보지 않는다
+PLAIN_WITH_BRACKETS = _crlf(
+    'From: sender@example.com\n'
+    'Subject: brackets\n'
+    'Message-ID: <br-0001@example.com>\n'
+    'Content-Type: text/plain; charset=utf-8\n'
+    '\n'
+    '보낸이: 김담당 <b@example.com>\n'
+    '조건: a < b 이고 c > d\n'
+    '양식 {과정명} 을 채워 주세요.\n'
+)
+
 BROKEN_HEADER = _crlf(
     'Subject: no date no from\n'
     '\n'

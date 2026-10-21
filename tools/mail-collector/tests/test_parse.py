@@ -56,6 +56,54 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(r.attachments, [Attachment('보고서.xlsx', 1234, samples.ATTACHMENT_SHA12)])
         self.assertIn('raw body', r.body)
 
+    def test_plain_part_holding_html(self):
+        # 그룹웨어가 글자 본문 칸에 HTML 원문을 넣어 보낸다 — 태그·수신 확인 그림 주소가 본문에 남으면 안 된다
+        body = parse_message(samples.PLAIN_IS_HTML).body
+        self.assertNotIn('<', body)
+        self.assertNotIn('recipientMail', body)
+        self.assertNotIn('font-family', body)
+        lines = [l.strip() for l in body.splitlines() if l.strip()]
+        self.assertEqual(lines, ['첫 문단 & 둘', '둘째 문단'])
+
+    def test_plain_part_holding_html_prefers_html_part(self):
+        body = parse_message(samples.PLAIN_IS_HTML_ALT).body
+        self.assertIn('html 칸', body)
+        self.assertNotIn('plain 칸', body)
+        self.assertNotIn('<', body)
+
+    def test_plain_part_with_css_rules(self):
+        body = parse_message(samples.PLAIN_CSS).body
+        self.assertNotIn('dext_body', body)
+        self.assertNotIn('font-family', body)
+        self.assertIn('제목줄', body)
+        self.assertIn('본문 내용입니다.', body)
+        self.assertIn('{과정명} 자리는 그대로 둡니다.', body)
+
+    def test_plain_part_with_other_editor_css_and_tracking_link(self):
+        body = parse_message(samples.PLAIN_CSS_2).body
+        self.assertNotIn('cui', body)
+        self.assertNotIn('line-height', body)
+        self.assertNotIn('recipientMail', body)
+        lines = [l.strip() for l in body.splitlines() if l.strip()]
+        self.assertEqual(lines, ['본문입니다.', '끝 {시간: 3} 그대로'])
+
+    def test_plain_part_with_css_rules_prefers_html_part(self):
+        body = parse_message(samples.PLAIN_CSS_ALT).body
+        self.assertEqual(body.strip(), 'html 칸')
+
+    def test_css_check_is_fast_on_hostile_body(self):
+        # 스타일 규칙 찾기가 긴 본문에서 되추적으로 멈추면 정기 실행이 끝나지 않는다
+        import time
+        hostile = ('a-' * 40_000 + ' {' + 'x:' * 40_000 + '\n' + '#a .b ' * 20_000).encode('utf-8')
+        raw = b'Content-Type: text/plain; charset=utf-8\r\n\r\n' + hostile
+        started = time.monotonic()
+        parse_message(raw)
+        self.assertLess(time.monotonic() - started, 2.0)
+
+    def test_real_plain_with_brackets_is_kept(self):
+        body = parse_message(samples.PLAIN_WITH_BRACKETS).body
+        self.assertEqual(body, '보낸이: 김담당 <b@example.com>\n조건: a < b 이고 c > d\n양식 {과정명} 을 채워 주세요.')
+
     def test_broken_header(self):
         r = parse_message(samples.BROKEN_HEADER)
         self.assertIsNone(r.date)

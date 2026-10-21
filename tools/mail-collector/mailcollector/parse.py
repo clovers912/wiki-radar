@@ -147,6 +147,33 @@ def html_to_text(html: str) -> str:
     return '\n'.join(lines)
 
 
+# 글자 본문 칸에 든 HTML 태그. 꺾쇠 주소(<b@x>)·부등호는 태그로 보지 않는다
+_HTML_TAG_RE = re.compile(
+    r'</?(?:p|div|span|br|img|table|tbody|tr|td|th|font|html|body|head|meta|style|b|i|u|a|strong|em|center'
+    r'|ul|ol|li|o:p|blockquote|hr)(?:\s[^<>]*)?/?>', re.I)
+# 글자로 남은 스타일 규칙(영문 선택자 { 영문속성: 값 … }). {과정명}·{시간: 3} 같은 자리표시는 건드리지 않는다.
+# 중첩 반복을 두지 않는다 — 긴 본문에서 되추적이 폭주한다(선택자는 길이 상한, 중괄호 안은 한 갈래로만 읽힌다)
+_CSS_RULE_RE = re.compile(r'[#.]?[A-Za-z_][A-Za-z0-9_#.:*>,\[\]="\' \t-]{0,160}\{\s*[A-Za-z-]+\s*:[^{}]*\}\s*')
+# 그룹웨어 수신 확인 주소가 글자 본문에 꺾쇠째 남은 것
+_TRACK_LINK_RE = re.compile(r'<https?://[^<>\s]*/recipientMail\.do[^<>\s]*>')
+
+
+def _strip_css(text: str) -> str:
+    return _CSS_RULE_RE.sub('\n', text)
+
+
+def _choose_body(plain: str | None, html: str | None) -> str:
+    """본문 고르기. 글자 칸이 멀쩡하면 그것을, 그룹웨어처럼 글자 칸에 HTML 원문이나 스타일 규칙이 들었으면
+    HTML 칸을(없으면 글자 칸을 HTML 로 풀어) 쓴다 — 실측(2026-10-20) 2,089통 중 약 1,300통이 그랬다"""
+    if plain is not None and not _HTML_TAG_RE.search(plain) and not _CSS_RULE_RE.search(plain):
+        return plain
+    if html is not None:
+        return _strip_css(html_to_text(html))
+    if plain is None:
+        return ''
+    return _strip_css(html_to_text(plain) if _HTML_TAG_RE.search(plain) else plain)
+
+
 def _payload(part: Message) -> bytes:
     try:
         data = part.get_payload(decode=True)
@@ -236,6 +263,5 @@ def parse_message(raw: bytes) -> MailRecord:
             plain = _decode_bytes(_payload(part), part.get_content_charset())
         elif ctype == 'text/html' and html is None:
             html = _decode_bytes(_payload(part), part.get_content_charset())
-    body = plain if plain is not None else (html_to_text(html) if html is not None else '')
-    rec.body = _clean_body(body)
+    rec.body = _clean_body(_TRACK_LINK_RE.sub('', _choose_body(plain, html)))
     return rec
