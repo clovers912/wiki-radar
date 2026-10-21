@@ -1708,6 +1708,66 @@ export interface SettingsImportPreview {
   sections: { key: string; label: string; changes: number; skipped: string[] }[];
 }
 
+// ---- 3단계(포크): 판단 대기함·맥락 리콜 (docs/stage3-contract.md §2·§4) --------------------------
+// 변경 피드·검색·미리보기는 1.7.1 의 위키 문서 기능(WikiDocs*)을 쓴다.
+
+/** 문서 종류(명세 §1). wiki/entities → entity, wiki/topics → topic, wiki/analysis → analysis, _private → private */
+export type PageKind = 'entity' | 'topic' | 'analysis' | 'private' | 'other';
+
+/** 사이드바 상태 줄과 풀스크린 내비 숫자 */
+export interface KnowledgeSummary {
+  /** 색인한 문서 수 */
+  pageCount: number;
+  /** 열린 판단 수 */
+  pending: number;
+  /** 활성 창을 읽을 수 있어 맥락 리콜이 켜져 있는가 */
+  contextEnabled: boolean;
+  warnings: string[];
+}
+
+/** 판단 상태. archived = 첫 실행 때 30일보다 오래된 항목(필터로 볼 수 있다) */
+export type PendingStatus = 'open' | 'decided' | 'ignored' | 'archived';
+
+/** log.md 에서 뽑은 판단 후보(명세 §4) */
+export interface PendingItem {
+  /** 항목 날짜 + sha1(첫 줄) 앞 10자 */
+  id: string;
+  date: string;
+  logKind: string;
+  logTitle: string;
+  /** 목록 항목 + 이어지는 줄 원문 */
+  text: string;
+  /** 항목 앞뒤 최대 2줄(같은 log 항목 안) */
+  context: string[];
+  status: PendingStatus;
+  decision?: string;
+  /** 상태를 기록한 시각(ISO) */
+  at?: string;
+}
+
+/** 맥락 리콜이 고른 문서(명세 §2) */
+export interface ContextDoc {
+  path: string;
+  title: string;
+  kind: PageKind;
+  /** 왜 골랐나: 제목 "…" · 별칭 "…" · 매핑 "…" · Obsidian 문서 */
+  reason: string;
+}
+
+/** 지금 작업 중인 창의 맥락. 창 제목은 메모리에만 있고 파일·로그에 남기지 않는다 */
+export interface ContextInfo {
+  /** 앱 이름(Excel·Chrome …) */
+  app: string;
+  /** 앱 꼬리를 뗀 창 제목 */
+  title: string;
+  /** 상위 3개 */
+  docs: ContextDoc[];
+  /** 1위가 업체(엔티티)면 그 이름 */
+  company?: string;
+  /** 그 업체의 열린 할 일 ID */
+  openTaskIds: string[];
+}
+
 /** preload 가 window.radar 로 노출하는 API. renderer 는 이것만 쓴다(파일 접근 없음). */
 export interface RadarAPI {
   getSnapshot(): Promise<Snapshot>;
@@ -1926,6 +1986,19 @@ export interface RadarAPI {
   /** 지금 받기(돌고 있으면 그 회차가 끝난 뒤의 상태) */
   collectMailNow?(): Promise<MailCollectStatus>;
   onMailCollect?(cb: (status: MailCollectStatus) => void): () => void;
+
+  // ---- 3단계(포크): 판단 대기함·맥락 리콜
+  getKnowledge(): Promise<KnowledgeSummary>;
+  /** 재색인·판단 기록이 바뀔 때마다 */
+  onKnowledge(cb: (k: KnowledgeSummary) => void): () => void;
+  /** 판단 대기함 전체(열린 것 먼저, 날짜 역순) */
+  getPending(): Promise<PendingItem[]>;
+  /** 결정을 기록하고 반영 대기열에 넣는다. 대기열에 넣지 못하면 결정도 저장하지 않고 오류 */
+  decidePending(id: string, decision: string): Promise<PendingItem[]>;
+  ignorePending(id: string): Promise<PendingItem[]>;
+  /** 지금 작업 중인 창의 맥락(일치가 없거나 꺼져 있으면 null) */
+  getContext(): Promise<ContextInfo | null>;
+  onContext(cb: (c: ContextInfo | null) => void): () => void;
 }
 
 // ---- 2.15단계(메일을 위키 밖으로 — docs/stage2.15-contract.md) -------------------------------------
@@ -1950,7 +2023,6 @@ export interface MailCollectStatus {
     newMail: string;
   };
 }
-
 
 declare global {
   interface Window {

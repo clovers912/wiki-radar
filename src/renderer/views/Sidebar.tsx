@@ -9,11 +9,13 @@ import {
   FOCUS_CHANGES_VIEW,
   FOCUS_INBOX_VIEW,
   FOCUS_MAIL_VIEW,
+  FOCUS_PENDING_VIEW,
   FOCUS_QUEUE_VIEW,
   FOCUS_SEARCH_VIEW,
   FOCUS_SETUP_VIEW,
   FOCUS_VOC_LOGIN,
   FOCUS_VOC_VIEW,
+  docFocusId,
   mailFocusId,
 } from '../api';
 import {
@@ -27,6 +29,7 @@ import {
   IconPin,
   IconPower,
   IconRefresh,
+  IconScale,
   IconSettings,
   IconUpload,
   IconVoc,
@@ -35,7 +38,9 @@ import { EmptyState, ErrorState, LoadingState, NoticeBar, PartialNote } from '..
 import { BucketHeading, TaskRow } from '../components/TaskRow';
 import { BreakNote, WeekTrack } from '../components/WeekTrack';
 import type { SnapshotHook } from '../hooks/useSnapshot';
+import { useContextInfo } from '../hooks/useContextInfo';
 import { useInbox } from '../hooks/useInbox';
+import { useKnowledge } from '../hooks/useKnowledge';
 import { useMailboxSummary } from '../hooks/useMailbox';
 import { useNotice } from '../hooks/useNotice';
 import { useQueue } from '../hooks/useQueue';
@@ -52,6 +57,7 @@ import { teamSyncBadge } from '../lib/teamSync';
 import { SIDEBAR_BUCKET_LIMIT, STALE_HINT, groupByBucket } from '../lib/tasks';
 import { needsVocLogin, sidebarVocInfo } from '../lib/voc';
 import { isQuickSearchKey, navWikiInfo, type NavWikiInfo } from '../lib/wiki';
+import { ContextPanel } from './ContextPanel';
 
 /** 사이드바에 줄로 펼쳐 보이는 구간(오래 열림·기타는 한 줄 요약) */
 const LISTED_BUCKETS = ['overdue', 'thisWeek', 'chased'] as const satisfies readonly Bucket[];
@@ -238,9 +244,12 @@ function StatusLine({
   voc,
   team,
   changes,
+  pending,
 }: {
   queueCount: number;
   onQueue: () => void;
+  /** 「판단 N」 칸(3단계 §4 — 포크). 요약을 아직 못 받았으면 없음 */
+  pending?: { count: number; onOpen: () => void };
   /** VOC 칸(앱 연결에 VOC 기능이 없으면 없음) */
   voc?: { board: VocBoard | null; today: string; onVoc: () => void };
   /** 팀 위키 동기화 칸(꺼져 있으면 없음 — 2.8단계) */
@@ -280,6 +289,21 @@ function StatusLine({
           <IconChanges size={16} />
           <span>변경</span>
           <span className="sb-status-count">{changes.info.note ?? changes.info.count}</span>
+        </button>
+      )}
+      {pending && (
+        <button
+          type="button"
+          className={cls('sb-status-item', pending.count === 0 && 'is-zero')}
+          data-testid="sb-status-pending"
+          data-count={pending.count}
+          aria-description={`판단을 기다리는 항목 ${pending.count}건. 누르면 풀스크린의 판단 화면이 열립니다.`}
+          title="판단 화면 열기"
+          onClick={pending.onOpen}
+        >
+          <IconScale size={16} />
+          <span>판단</span>
+          <span className="sb-status-count">{pending.count}</span>
         </button>
       )}
       <button
@@ -333,6 +357,8 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
   const mailbox = useMailboxSummary();
   const wiki = useWikiSummary();
   const wikiInfo = wiki.supported ? navWikiInfo(wiki.summary) : null;
+  const knowledge = useKnowledge();
+  const contextInfo = useContextInfo();
   // 사이드바 창은 항상 위(alwaysOnTop)로 열린다. 이후 값은 togglePin 의 결과를 따른다.
   const [pinned, setPinned] = useState(true);
   const snapshot = state.status === 'ready' ? state.snapshot : null;
@@ -436,6 +462,13 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
         ) : (
           <ErrorState message={state.message} onRetry={reload} />
         ))}
+      {contextInfo && (
+        <ContextPanel
+          info={contextInfo}
+          onOpenDoc={(rel) => void run((api) => api.setMode('full', docFocusId('personal', rel)), '문서를 열지 못했습니다.')}
+          onOpenTask={(id) => openFull(id)}
+        />
+      )}
       {snapshot && <SidebarBody snapshot={snapshot} onOpen={openFull} />}
       {mailbox.supported && <MailBlock summary={mailbox.summary} today={today} onOpen={openMail} />}
       <StatusLine
@@ -444,6 +477,14 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
         voc={voc.supported ? { board: voc.board, today, onVoc: openVoc } : undefined}
         team={teamBadge ? { ...teamBadge, onOpen: openSetup } : undefined}
         changes={wikiInfo && !wikiInfo.unavailable ? { info: wikiInfo, onOpen: openChanges } : undefined}
+        pending={
+          knowledge.summary
+            ? {
+                count: knowledge.summary.pending,
+                onOpen: () => void run((api) => api.setMode('full', FOCUS_PENDING_VIEW), '판단 화면을 열지 못했습니다.'),
+              }
+            : undefined
+        }
       />
       <NoticeBar notice={notice} />
     </div>

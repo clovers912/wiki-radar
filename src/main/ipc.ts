@@ -7,6 +7,9 @@ import path from 'node:path';
 import { BrowserWindow, ipcMain, shell, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import { FOCUS_DOC_PREFIX, IPC, PARTIAL_SAVE_PREFIX, TEAM_TASK_SAVE_REFUSED, type IpcReply } from '../shared/ipc';
 import type {
+  ContextInfo,
+  KnowledgeSummary,
+  PendingItem,
   CreateMailTaskOutput,
   MailMessage,
   MailThreadDetail,
@@ -104,8 +107,11 @@ import {
 import { VOC_LINE_FIELD_BROKEN } from '../shared/voc';
 import type { NewQueueItem, QueueStore } from './queue';
 import { isReflectRunning, runReflect, stopActiveReflect, type ReflectHistory } from './reflect';
+import type { KnowledgeService } from './knowledge';
+import type { ContextService } from './context';
 import {
   MAX_NOTE_LENGTH,
+  MAX_PENDING_ID_LENGTH,
   MAX_QUEUE_ID_LENGTH,
   MAX_REL_PATH_LENGTH,
   MAX_TASK_ID_LENGTH,
@@ -443,6 +449,16 @@ export function broadcastMailAnalysis(key: string): void {
 /** 메일 수집 상태(2.15단계 — 설정 › 메일 받기 칸) */
 export function broadcastMailCollect(status: MailCollectStatus): void {
   broadcast(IPC.mailCollect, status, '메일 수집 상태');
+}
+
+/** 지식 요약(문서 수·판단)이 바뀌었음을 알린다(3단계 — 포크). */
+export function broadcastKnowledge(summary: KnowledgeSummary): void {
+  broadcast(IPC.knowledge, summary, '지식 요약');
+}
+
+/** 지금 작업 맥락이 바뀌었음을 알린다(일치가 없으면 null). 내용은 로그에 남기지 않는다. */
+export function broadcastContext(info: ContextInfo | null): void {
+  broadcast(IPC.context, info, '작업 맥락');
 }
 
 export function broadcastSettingsChanged(section: string): void {
@@ -837,6 +853,9 @@ export interface IpcDeps {
   wikiRoot: string;
   snapshots: SnapshotService;
   windows: WindowControl;
+  // ---- 3단계(포크): 판단 대기함·맥락 리콜. 없으면 그 핸들러를 등록하지 않는다
+  knowledge?: KnowledgeService;
+  context?: Pick<ContextService, 'current'>;
   // ---- 2단계
   /** 필드·로그·메모에 쓰는 오늘(YYYY-MM-DD) */
   getToday: () => string;
@@ -1157,6 +1176,25 @@ export function registerIpc(deps: IpcDeps): void {
   };
 
   handle(IPC.getSnapshot, (): Snapshot => snapshots.current());
+
+  // ---- 3단계(포크): 판단 대기함·맥락 리콜 -------------------------------------------------
+  const { knowledge, context } = deps;
+  if (knowledge) {
+    handle(IPC.getKnowledge, (): KnowledgeSummary => knowledge.summary());
+
+    handle(IPC.getPending, (): PendingItem[] => knowledge.pending());
+
+    handle(IPC.decidePending, (_event, id, decision): Promise<PendingItem[]> => {
+      const pendingId = requireString(id, 'id', MAX_PENDING_ID_LENGTH);
+      if (typeof decision !== 'string') throw new Error('잘못된 요청입니다: decision 값이 문자열이 아닙니다');
+      if (decision.length > MAX_NOTE_LENGTH) throw new Error(`결정 내용은 ${MAX_NOTE_LENGTH}자까지 쓸 수 있습니다`);
+      // 반영 대기열은 처리 결과 저장과 같은 파일이라 같은 줄에 세운다
+      return serialSave(() => knowledge.decidePending(pendingId, decision));
+    });
+
+    handle(IPC.ignorePending, (_event, id): PendingItem[] => knowledge.ignorePending(requireString(id, 'id', MAX_PENDING_ID_LENGTH)));
+  }
+  if (context) handle(IPC.getContext, (): ContextInfo | null => context.current());
 
   handle(IPC.getMail, (_event, relPath): MailSummary | null => {
     const rel = mailPathOf(requireString(relPath, 'relPath', MAX_REL_PATH_LENGTH));

@@ -6,6 +6,9 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { FEATURES } from '../shared/edition';
 import { IPC, type IpcReply } from '../shared/ipc';
 import type {
+  ContextInfo,
+  KnowledgeSummary,
+  PendingItem,
   CreateMailTaskInput,
   QueueMailInput,
   QueueMailResult,
@@ -165,6 +168,12 @@ const onMailbox = eventChannel<MailboxSummary>(IPC.mailbox, isObject);
 const onWikiDocs = eventChannel<WikiDocsSummary>(IPC.wikiDocs, isObject);
 const onMailCollect = eventChannel<MailCollectStatus>(IPC.mailCollect, isObject);
 const onMailAnalysis = eventChannel<{ key: string }>(IPC.mailAnalysis, (v) => isObject(v) && typeof (v as { key?: unknown }).key === 'string');
+// 3단계(포크): 판단 대기함·맥락 리콜. 맥락은 일치가 없으면 null 로 온다(패널을 접는다)
+const onKnowledge = eventChannel<KnowledgeSummary>(
+  IPC.knowledge,
+  (v) => isObject(v) && typeof (v as { pageCount?: unknown }).pageCount === 'number',
+);
+const onContext = eventChannel<ContextInfo | null>(IPC.context, (v) => v === null || isObject(v));
 const onSettingsChanged = eventChannel<{ section: string }>(
   IPC.settingsChanged,
   (v) => isObject(v) && typeof (v as { section?: unknown }).section === 'string',
@@ -567,6 +576,14 @@ const api: RadarAPI = {
   getMailCollect: () => invoke<MailCollectStatus>(IPC.getMailCollect),
   collectMailNow: () => invoke<MailCollectStatus>(IPC.collectMailNow),
   onMailCollect,
+  // 3단계(포크): 판단 대기함·맥락 리콜
+  getKnowledge: () => invoke<KnowledgeSummary>(IPC.getKnowledge),
+  onKnowledge,
+  getPending: () => invoke<PendingItem[]>(IPC.getPending),
+  decidePending: (id: string, decision: string) => invoke<PendingItem[]>(IPC.decidePending, id, decision),
+  ignorePending: (id: string) => invoke<PendingItem[]>(IPC.ignorePending, id),
+  getContext: () => invoke<ContextInfo | null>(IPC.getContext),
+  onContext,
   onMailbox,
   refreshMailbox: () => invoke<MailboxSummary>(IPC.refreshMailbox),
   listMailThreads: (query: MailThreadQuery) =>

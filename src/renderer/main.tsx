@@ -13,6 +13,7 @@ import './styles/voc.css';
 import './styles/voc-task.css';
 import './styles/mailbox.css';
 import './styles/wiki.css';
+import './styles/stage3.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

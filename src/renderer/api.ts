@@ -29,6 +29,12 @@ export const NO_BRIDGE_MESSAGE = '앱 연결(window.radar)을 찾지 못했습�
  */
 export const FOCUS_QUEUE_VIEW = 'view:queue';
 
+/** 풀스크린을 열 때 "판단 대기" 화면을 보이라는 표시(3단계 명세 §4 — 포크) */
+export const FOCUS_PENDING_VIEW = 'view:pending';
+
+/** 풀스크린을 열 때 "맥락" 화면을 보이라는 표시(3단계 명세 §2 — 포크) */
+export const FOCUS_CONTEXT_VIEW = 'view:context';
+
 /** 풀스크린을 열 때 "VOC" 화면을 보이라는 표시(사이드바 상태 줄의 VOC — 2.6단계 명세 §3-2) */
 export const FOCUS_VOC_VIEW = 'view:voc';
 

@@ -25,7 +25,9 @@ import {
 import type { Snapshot, Task, TaskStatus } from '../../shared/types';
 import {
   FOCUS_CHANGES_VIEW,
+  FOCUS_CONTEXT_VIEW,
   FOCUS_INBOX_VIEW,
+  FOCUS_PENDING_VIEW,
   FOCUS_SEARCH_VIEW,
   FOCUS_QUEUE_VIEW,
   FOCUS_SETUP_VIEW,
@@ -42,14 +44,18 @@ import {
   IconChevronDown,
   IconFolder,
   IconMail,
+  IconScale,
   IconSearch,
   IconSettings,
   IconSidebar,
+  IconTarget,
   IconUpload,
   IconVoc,
 } from '../components/Icons';
 import { EmptyState, ErrorState, LoadingState, NoticeBar, PartialNote } from '../components/StateMessage';
 import { BreakNote, WeekTrack } from '../components/WeekTrack';
+import { useContextInfo } from '../hooks/useContextInfo';
+import { useKnowledge } from '../hooks/useKnowledge';
 import { useNotice } from '../hooks/useNotice';
 import { useQueue, useReflect } from '../hooks/useQueue';
 import { useReply, type ReplyHook } from '../hooks/useReply';
@@ -110,6 +116,8 @@ import { INITIAL_TEAM_SELECTION, TeamTasksView, type TeamSelection } from './ful
 import { VocView, type VocTarget } from './full/VocView';
 import { FEATURES } from '../../shared/edition';
 import { ChangesView, INITIAL_WIKI_CHANGES, type WikiChangesSelection } from './full/wiki/ChangesView';
+import { ContextView } from './full/ContextView';
+import { PendingView } from './full/PendingView';
 import { INITIAL_WIKI_SEARCH, SearchView, type WikiSearchSelection } from './full/wiki/SearchView';
 
 /** 선택 상태. id 가 목록에서 사라지면(완료 등) 같은 자리(index)의 항목을 고른다. */
@@ -121,7 +129,7 @@ interface Selection {
 }
 
 /** 내비로 고르는 화면 */
-type FullPage = 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'queue' | 'setup';
+type FullPage = 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
 /** 위키가 없을 때 할 일 대신 여는 화면(공개판은 VOC 가 없다 — src/shared/edition.ts) */
 const NO_WIKI_PAGE: FullPage = FEATURES.voc ? 'voc' : 'mail';
 
@@ -180,13 +188,15 @@ interface FullNavProps {
   wiki?: NavWikiInfo;
   /** 설정(2.7단계 환경 점검 → 2.9단계 설정). 앱 연결에 점검 기능이 없으면 없음 */
   setup?: { problems: number; wikiMissing: boolean };
+  /** 「판단」·「맥락」(3단계 — 포크). 요약을 아직 못 받았으면 없음 */
+  knowledge?: { pending: number; context: boolean };
   /** 쓸 수 없는 메뉴와 그 이유(2.9단계 §1) — 숨기지 않고 흐리게 */
   unavailable: NavAvailability;
   onPage: (page: FullPage) => void;
   onSidebar: () => void;
 }
 
-function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, unavailable, onPage, onSidebar }: FullNavProps): ReactElement {
+function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, knowledge, unavailable, onPage, onSidebar }: FullNavProps): ReactElement {
   const updated = snapshot ? formatClock(snapshot.generatedAt) : '';
   return (
     <nav className="fv-nav" aria-label="보기">
@@ -328,6 +338,39 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, un
                 )}
               </button>
             </li>
+            {knowledge && (
+              <>
+                <li>
+                  <button
+                    type="button"
+                    className="nav-item"
+                    data-testid="nav-pending"
+                    data-count={knowledge.pending}
+                    aria-current={page === 'pending' ? 'page' : undefined}
+                    aria-description={`판단을 기다리는 항목 ${knowledge.pending}건`}
+                    onClick={() => onPage('pending')}
+                  >
+                    <IconScale size={18} />
+                    <span className="nav-item-label">판단</span>
+                    <span className={cls('nav-item-count', knowledge.pending === 0 && 'is-zero')}>{knowledge.pending}</span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    className="nav-item"
+                    data-testid="nav-context"
+                    aria-current={page === 'context' ? 'page' : undefined}
+                    aria-description="지금 작업 중인 창과 맞는 위키 문서"
+                    onClick={() => onPage('context')}
+                  >
+                    <IconTarget size={18} />
+                    <span className="nav-item-label">맥락</span>
+                    {knowledge.context && <span className="nav-mail-dot" aria-hidden="true" title="지금 창과 맞는 문서가 있음" />}
+                  </button>
+                </li>
+              </>
+            )}
           </ul>
         </>
       )}
@@ -983,6 +1026,8 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
   const [mailTarget, openMailTarget, doneMailTarget] = useMailTargetState();
   // 위키(3a단계 §8): 요약(내비 배지) · 검색·변경 화면 선택 · 검색 칸 초점 요청(Ctrl+K·view:search)
   const wiki = useWikiSummary();
+  const knowledge = useKnowledge();
+  const contextInfo = useContextInfo();
   const [wikiSearch, setWikiSearch] = useState<WikiSearchSelection>(INITIAL_WIKI_SEARCH);
   const [wikiChanges, setWikiChanges] = useState<WikiChangesSelection>(INITIAL_WIKI_CHANGES);
   const [searchFocus, setSearchFocus] = useState(0);
@@ -1039,6 +1084,10 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         if (docReq) {
           setPage('search');
           setWikiSearch((s) => ({ ...s, selected: docReq }));
+          return;
+        }
+        if (taskId === FOCUS_PENDING_VIEW || taskId === FOCUS_CONTEXT_VIEW) {
+          setPage(taskId === FOCUS_PENDING_VIEW ? 'pending' : 'context');
           return;
         }
         if (taskId === FOCUS_QUEUE_VIEW) {
@@ -1222,6 +1271,7 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         mail={mailbox.supported ? navMailInfo(mailbox.summary) : undefined}
         wiki={wiki.supported ? navWikiInfo(wiki.summary) : undefined}
         setup={setup.supported ? { problems: setupProblemCount(setup.status, voc.board), wikiMissing: noWiki } : undefined}
+        knowledge={knowledge.summary ? { pending: knowledge.summary.pending, context: contextInfo !== null } : undefined}
         unavailable={unavailable}
         onPage={choosePage}
         onSidebar={toSidebar}
@@ -1267,6 +1317,23 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
           focusRequest={searchFocus}
           onOpenFile={openFile}
           onOpenTeamDoc={openTeamDoc}
+          notify={notify}
+        />
+      ) : page === 'pending' ? (
+        <PendingView knowledge={knowledge} />
+      ) : page === 'context' ? (
+        <ContextView
+          info={contextInfo}
+          enabled={knowledge.summary ? knowledge.summary.contextEnabled : null}
+          tasks={snapshot?.tasks ?? []}
+          revision={wiki.summary?.revision ?? 0}
+          onOpenFile={openFile}
+          onOpenTeamDoc={openTeamDoc}
+          onOpenTask={(taskId) => {
+            setPage('tasks');
+            setTasksTab('mine');
+            setSelection((prev) => ({ id: taskId, index: 0, reveal: prev.reveal + 1 }));
+          }}
           notify={notify}
         />
       ) : page === 'changes' ? (
@@ -1432,6 +1499,10 @@ function TitleBar({
           ? '검색'
           : page === 'changes'
             ? '변경'
+            : page === 'pending'
+              ? '판단'
+              : page === 'context'
+                ? '맥락'
             : page === 'queue'
               ? '반영 대기'
               : page === 'setup'

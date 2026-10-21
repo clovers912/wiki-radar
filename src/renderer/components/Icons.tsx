@@ -516,3 +516,23 @@ export function Icon({ name, ...rest }: IconProps & { name: IconName }): ReactEl
   const Component = ICONS[name];
   return <Component {...rest} />;
 }
+
+/** 판단(저울) — 3단계(포크) 판단 대기함 */
+export const IconScale = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3v18" />
+    <path d="M7 21h10" />
+    <path d="M5 7h14" />
+    <path d="M5 7l-3 7a3 3 0 0 0 6 0z" />
+    <path d="M19 7l-3 7a3 3 0 0 0 6 0z" />
+  </Svg>
+);
+
+/** 맥락(과녁) — 3단계(포크) 맥락 리콜 */
+export const IconTarget = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="5" />
+    <circle cx="12" cy="12" r="1" />
+  </Svg>
+);

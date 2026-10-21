@@ -85,9 +85,16 @@ import {
   broadcastSettingsChanged,
   broadcastMailCollect,
   broadcastMailAnalysis,
+  broadcastContext,
+  broadcastKnowledge,
+  broadcastQueue,
   registerIpc,
   type WindowControl,
 } from './ipc';
+import { createWin32WindowReader, type WindowReader } from './activeWindow';
+import { ContextService } from './context';
+import { startContextWatcher } from './contextWatcher';
+import { KnowledgeService } from './knowledge';
 import { QueueStore } from './queue';
 import { ReflectHistory } from './reflect';
 import { containsSecret, knownSecrets, loadSmtpAccount, type AccountResult } from './mail/account';
@@ -323,6 +330,49 @@ function start(): void {
     },
   });
 
+  // ---- 3단계(포크): 판단 대기함·맥락 리콜 ----------------------------------------------------
+  // 지식 상태(맥락용 색인·판단)는 스냅샷과 같은 시점에 다시 만든다.
+  const knowledge = new KnowledgeService({
+    wikiRoot: config.wikiRoot,
+    dataDir,
+    getToday,
+    onChange: broadcastKnowledge,
+    queue: queueStore,
+    onQueue: broadcastQueue,
+  });
+  // 맥락 리콜: 안정된 활성 창 → 관련 문서·업체·열린 할 일. 창 제목은 메모리에만 둔다(로그에 찍지 않는다).
+  let contextWatcher: { stop(): void } | null = null;
+  const context = new ContextService({
+    knowledge,
+    snapshots: { current: () => snapshots.current() },
+    wikiRoot: config.wikiRoot,
+    onChange: broadcastContext,
+  });
+
+  /** 활성 창 읽기를 준비하고 감시를 시작한다. 읽을 수 없으면 맥락 리콜만 꺼진 채로 둔다 */
+  function startContextRecall(): void {
+    const fake = config.fakeWindow;
+    // 시험 모드는 가짜 창이 없으면 실제 창을 읽지 않는다(그 PC 의 창에 흔들리지 않게 — 알림 보류 감지와 같은 생각)
+    const read: WindowReader | null = fake
+      ? // 테스트·스크린샷용: 우리 프로세스가 아닌 창처럼 보이게 pid 를 하나 다르게
+        () => ({ hwnd: 'fake', pid: process.pid + 1, exe: fake.exe, title: fake.title })
+      : testMode
+        ? null
+        : createWin32WindowReader(loadKoffi, (message) => console.warn(`${LOG} ${message}`));
+    if (!read || quitting) {
+      knowledge.setContextEnabled(false);
+      return;
+    }
+    knowledge.setContextEnabled(true);
+    contextWatcher = startContextWatcher({ read, selfPid: process.pid, onStable: (s) => context.setWindow(s) });
+  }
+
+  /** 맥락용 색인·판단을 다시 만들고, 바뀐 색인·할 일로 지금 창의 맥락도 다시 고른다 */
+  function rebuildKnowledge(): void {
+    knowledge.rebuild();
+    context.recompute();
+  }
+
   /**
    * 스냅샷을 다시 만들어 두 창에 보낸다. 만들지 못하면(폴더가 사라진 경우 등) 백오프로 다시 시도한다.
    * 처리 결과 저장 직후에도 부른다(감시를 기다리지 않고 바로). 만든 스냅샷, 실패면 null.
@@ -335,6 +385,7 @@ function start(): void {
       return null;
     }
     publishSnapshot(snapshot);
+    rebuildKnowledge();
     return snapshot;
   }
 
@@ -1830,6 +1881,8 @@ function start(): void {
     trayPort = null;
     dateWatcher?.stop();
     dateWatcher = null;
+    contextWatcher?.stop();
+    contextWatcher = null;
     void wikiWatcher?.close();
     wikiWatcher = null;
     mailbox?.stop();
@@ -1863,6 +1916,8 @@ function start(): void {
         wikiRoot: config.wikiRoot,
         snapshots,
         windows: windowControl,
+        knowledge,
+        context,
         getToday,
         refreshSnapshot: refreshAndBroadcast,
         queue: queueStore,
@@ -1948,6 +2003,15 @@ function start(): void {
           if (input.kind === 'assign' && meId !== undefined && input.value === String(meId)) notifyService?.noteSelfAssign(input.ticketId);
         },
       });
+
+      // 3단계(포크): 감시는 시작 시 기존 파일을 알리지 않으므로 첫 색인은 여기서 만든다
+      rebuildKnowledge();
+      try {
+        startContextRecall();
+      } catch (err) {
+        knowledge.setContextEnabled(false);
+        console.warn(`${LOG} 맥락 리콜을 시작하지 못함:`, err instanceof Error ? err.message : String(err));
+      }
 
       sidebar = createSidebar();
       full = createFull();

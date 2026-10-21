@@ -216,4 +216,12 @@ export const IPC = {
   getMailCollect: 'radar:getMailCollect',
   collectMailNow: 'radar:collectMailNow',
   mailCollect: 'radar:mailCollect', // main → renderer 이벤트
+  // 3단계(포크): 판단 대기함·맥락 리콜
+  getKnowledge: 'radar:getKnowledge',
+  knowledge: 'radar:knowledge', // main → renderer 이벤트
+  getPending: 'radar:getPending',
+  decidePending: 'radar:decidePending',
+  ignorePending: 'radar:ignorePending',
+  getContext: 'radar:getContext',
+  context: 'radar:context', // main → renderer 이벤트
 } as const;
