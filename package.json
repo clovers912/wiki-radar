@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:perf": "vitest run --config vitest.perf.config.ts",
     "check": "npm run typecheck && npm run test",
+    "test:mail": "py -3 -X utf8 -m unittest discover -s tools/mail-collector/tests -t tools/mail-collector -q",
     "e2e": "npm run package && playwright test",
     "e2e:only": "playwright test",
     "audit:runtime": "npm audit --omit=dev"

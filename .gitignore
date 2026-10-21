@@ -96,3 +96,6 @@ out-*/
 test-results/
 playwright-report/
 /data/
+
+# 파이썬(tools/mail-collector)
+__pycache__/
