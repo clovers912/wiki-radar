@@ -105,6 +105,7 @@ import {
   type WritebackResult,
 } from './wiki/writeback';
 import { VOC_LINE_FIELD_BROKEN } from '../shared/voc';
+import { requireReplyDraftEnabled } from '../shared/fork';
 import type { NewQueueItem, QueueStore } from './queue';
 import { isReflectRunning, runReflect, stopActiveReflect, type ReflectHistory } from './reflect';
 import type { KnowledgeService } from './knowledge';
@@ -1603,6 +1604,7 @@ export function registerIpc(deps: IpcDeps): void {
 
   // 초안은 읽기 전용이라 저장 큐에 넣지 않는다(몇 분 걸려도 저장을 막지 않게). 한 번에 하나는 replyDraft.ts 가 지킨다.
   handle(IPC.draftReply, async (_event, raw): Promise<ReplyDraft> => {
+    requireReplyDraftEnabled();
     const input = requireDraftInput(raw);
     const { task, source } = requireMailTask(input.taskId);
     const local = localDraftTarget();
@@ -1978,6 +1980,7 @@ export function registerIpc(deps: IpcDeps): void {
 
     // 초안은 읽기 전용이라 저장 큐에 넣지 않는다. 한 번에 하나는 replyDraft.ts 가 지킨다(할 일 회신 초안과 같은 잠금)
     handle(IPC.draftMailReply, async (_event, raw): Promise<ReplyDraft> => {
+      requireReplyDraftEnabled();
       const input = requireMailDraftInput(raw);
       const source = requireMailSource(input.path);
       const local = localDraftTarget();

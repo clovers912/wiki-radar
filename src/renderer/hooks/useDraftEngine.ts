@@ -1,6 +1,7 @@
 // 회신 초안 엔진(2.13단계 명세 §E): 설정 › AI 의 회신 초안 엔진(claude / local)과 로컬 LLM 이 준비됐는지.
 // 처음 한 번 읽고, main 이 「설정 바뀜」을 보낼 때마다 다시 읽는다. 옛 main(설정 칸 없음)이면 claude.
 import { useEffect, useState } from 'react';
+import { REPLY_DRAFT_ENABLED, REPLY_DRAFT_OFF } from '../../shared/fork';
 import { normalizeSectionView } from '../lib/settings';
 import { settingsApi } from './useSettingsSection';
 
@@ -45,8 +46,12 @@ export function useDraftEngine(): DraftEngineInfo {
   return info;
 }
 
-/** 초안을 만들 수 없는 이유(없으면 null): local 이면 로컬 LLM 준비 여부, claude 면 Claude Code 가 없는 이유 */
-export function draftUnavailableOf(info: DraftEngineInfo, claudeMissing: string | null): string | null {
+/**
+ * 초안을 만들 수 없는 이유(없으면 null): 포크에서 초안을 껐으면 그 이유, local 이면 로컬 LLM 준비 여부,
+ * claude 면 Claude Code 가 없는 이유
+ */
+export function draftUnavailableOf(info: DraftEngineInfo, claudeMissing: string | null, enabled: boolean = REPLY_DRAFT_ENABLED): string | null {
+  if (!enabled) return REPLY_DRAFT_OFF;
   if (info.engine === 'local') return info.localReady ? null : (info.localProblem ?? LOCAL_LLM_MISSING);
   return claudeMissing;
 }

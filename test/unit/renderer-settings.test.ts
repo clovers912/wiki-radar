@@ -2,6 +2,7 @@
 // 회신 초안 엔진에 따른 초안 막힘 이유, 점검의 새 줄(메일 받기·AI·팀 기본값·저장된 비밀).
 import { describe, expect, it } from 'vitest';
 import { LOCAL_LLM_MISSING, draftUnavailableOf } from '../../src/renderer/hooks/useDraftEngine';
+import { REPLY_DRAFT_ENABLED, REPLY_DRAFT_OFF, requireReplyDraftEnabled } from '../../src/shared/fork';
 import * as L from '../../src/renderer/lib/settings';
 import { normalizeSetup, setupRows } from '../../src/renderer/lib/setup';
 import { parseSettingsFocus } from '../../src/shared/ipc';
@@ -182,13 +183,23 @@ describe('점검 줄 → 칸 점·[고치기]', () => {
 
 describe('회신 초안 엔진', () => {
   it('local 이면 로컬 LLM 준비 여부, claude 면 Claude Code 문장', () => {
-    expect(draftUnavailableOf({ engine: 'local', localReady: false }, null)).toBe(LOCAL_LLM_MISSING);
-    expect(draftUnavailableOf({ engine: 'local', localReady: true }, 'claude 없음')).toBeNull();
-    expect(draftUnavailableOf({ engine: 'claude', localReady: true }, 'claude 없음')).toBe('claude 없음');
+    expect(draftUnavailableOf({ engine: 'local', localReady: false }, null, true)).toBe(LOCAL_LLM_MISSING);
+    expect(draftUnavailableOf({ engine: 'local', localReady: true }, 'claude 없음', true)).toBeNull();
+    expect(draftUnavailableOf({ engine: 'claude', localReady: true }, 'claude 없음', true)).toBe('claude 없음');
     // 주소·모델은 있는데 [연결 시험] 전이면 main 의 문장 그대로
     const untested = '로컬 LLM(127.0.0.1:9)을 아직 시험하지 않았습니다 — 설정 › AI 에서 [연결 시험]을 눌러 성공하면 씁니다';
-    expect(draftUnavailableOf({ engine: 'local', localReady: false, localProblem: untested }, null)).toBe(untested);
-    expect(draftUnavailableOf({ engine: 'claude', localReady: false, localProblem: untested }, null)).toBeNull();
+    expect(draftUnavailableOf({ engine: 'local', localReady: false, localProblem: untested }, null, true)).toBe(untested);
+    expect(draftUnavailableOf({ engine: 'claude', localReady: false, localProblem: untested }, null, true)).toBeNull();
+  });
+
+  it('포크: 회신 초안을 끄면(소유자 결정 2026-10-22) 엔진·준비와 상관없이 그 이유 — 기본은 꺼짐', () => {
+    expect(REPLY_DRAFT_ENABLED).toBe(false);
+    expect(draftUnavailableOf({ engine: 'claude', localReady: true }, null, false)).toBe(REPLY_DRAFT_OFF);
+    expect(draftUnavailableOf({ engine: 'local', localReady: true }, null, false)).toBe(REPLY_DRAFT_OFF);
+    expect(draftUnavailableOf({ engine: 'claude', localReady: true }, null)).toBe(REPLY_DRAFT_OFF);
+    // main 의 초안 핸들러 문지기: 꺼져 있으면 Claude·로컬 LLM 을 부르기 전에 거부
+    expect(() => requireReplyDraftEnabled(false)).toThrow(REPLY_DRAFT_OFF);
+    expect(() => requireReplyDraftEnabled(true)).not.toThrow();
   });
 
   it('AI 칸 응답의 llmProblem 을 받는다', () => {
