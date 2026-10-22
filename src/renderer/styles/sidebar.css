@@ -113,102 +113,48 @@
   color: var(--text-3);
 }
 
-/* ── "지금 작업" 패널(3단계) — 머리 아래, 목록 위 ── */
-.ctx-panel {
+/* ── 긴급 띠(2.9단계 §8-2): 안 읽은 긴급이 있을 때만, 깜빡임 없음 ── */
+.sb-urgent {
   flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0 12px 10px;
-  padding: 10px 12px;
-  background: var(--ctx-bg);
-  border: 1px solid var(--ctx-line);
-  border-radius: var(--radius-lg);
-}
-
-.ctx-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-12);
-  font-weight: 600;
-  color: var(--ctx-accent);
-}
-
-.ctx-app {
-  margin-left: auto;
-  padding: 1px 6px;
-  border: 1px solid var(--ctx-line);
-  border-radius: var(--radius-xs);
-  font-size: var(--fs-11);
-  font-weight: 500;
-  color: var(--text-2);
-}
-
-.ctx-title {
-  overflow: hidden;
-  font-size: var(--fs-13);
-  color: var(--text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ctx-docs {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.ctx-doc {
-  width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 30px;
-  padding: 4px 6px;
-  background: transparent;
+  min-height: 36px;
+  padding: 0 10px 0 16px;
+  background: var(--coral-bg);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-bottom: 1px solid var(--coral-line);
+  color: var(--coral);
+  font-size: var(--fs-12-5);
+  font-weight: 600;
   text-align: left;
-  color: var(--text);
 }
 
-.ctx-doc:hover {
-  background: rgba(92, 200, 220, 0.08);
+.sb-urgent:hover {
+  color: var(--text-hover);
 }
 
-.ctx-doc-title {
-  flex: 1 1 auto;
+.sb-urgent-text {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
-  font-size: var(--fs-13);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ctx-doc-kind {
-  flex-shrink: 0;
-  font-size: var(--fs-11);
-  color: var(--text-3);
+/* 위키 「변경 N」 칸(3a단계 §10-1)이 붙으면 VOC 칸이 남는 폭을 쓰고 나머지 칸은 글자 폭만큼(아이콘은 VOC 칸만) */
+.sb-status--changes,
+.sb-status--voc.sb-status--changes {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: auto;
 }
 
-.ctx-tasks {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 30px;
-  padding: 4px 6px;
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--ctx-line);
-  font-size: var(--fs-12-5);
-  color: var(--text-2);
+.sb-status--changes .sb-status-item {
+  padding: 0 7px;
+  gap: 4px;
+  white-space: nowrap;
 }
 
-.ctx-tasks strong {
-  color: var(--ctx-accent);
-}
-
-.ctx-tasks:hover {
-  color: var(--text);
+.sb-status--changes .sb-status-item:not(.sb-status-item--voc) > .icon {
+  display: none;
 }

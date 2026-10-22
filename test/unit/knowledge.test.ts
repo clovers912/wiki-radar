@@ -7,7 +7,7 @@ import type { KnowledgeSummary, QueueItem } from '../../src/shared/types';
 import { KnowledgeService } from '../../src/main/knowledge';
 import { QueueStore } from '../../src/main/queue';
 
-const FIXTURE = path.resolve(__dirname, '../fixtures/wiki');
+const FIXTURE = path.resolve(__dirname, '../fixtures/wiki-stage3');
 const TODAY = '2026-09-23';
 const temps: string[] = [];
 
@@ -41,97 +41,33 @@ function setup(dataDir = temp('wiki-radar-data-'), queueFactory?: () => QueueSto
   return { k, wikiRoot, dataDir, sent, make, queueStore, queued };
 }
 
-const append = (root: string, rel: string, text: string) => fs.appendFileSync(path.join(root, ...rel.split('/')), text, 'utf8');
-
-describe('KnowledgeService — 변경 피드', () => {
-  it('첫 실행은 지금 전부를 읽음으로 기록하고 변경 0', () => {
+describe('KnowledgeService — 색인', () => {
+  it('문서를 색인하고 요약을 알린다(변경 피드·읽음 기록은 1.7.1 위키 문서 기능이 맡는다)', () => {
     const { k, dataDir, sent } = setup();
-    expect(k.summary().changes).toBe(0);
-    expect(k.feed().firstRun).toBe(true);
-    expect(k.feed().recentLog.length).toBeGreaterThan(0);
-    expect(fs.existsSync(path.join(dataDir, 'seen.json'))).toBe(true);
-    expect(sent.at(-1)!.pageCount).toBe(12);
-  });
-
-  it('다음 실행에서 바뀐 문서가 변경으로 잡힌다', () => {
-    const { wikiRoot, dataDir, make } = setup();
-    append(wikiRoot, 'wiki/entities/서진화학.md', '\n추가 줄\n');
-    const k2 = make();
-    k2.rebuild();
-    expect(k2.feed().firstRun).toBe(false);
-    expect(k2.summary().changes).toBe(1);
-    expect(k2.feed().changes[0]).toMatchObject({ path: 'wiki/entities/서진화학.md', state: 'changed' });
-    void dataDir;
-  });
-
-  it('같은 실행 안에서도 재색인하면 잡힌다', () => {
-    const { k, wikiRoot } = setup();
-    append(wikiRoot, 'wiki/entities/서진화학.md', '\n추가 줄\n');
-    k.rebuild();
-    expect(k.summary().changes).toBe(1);
-  });
-
-  it('미리보기로 열면 읽음', () => {
-    const { k, wikiRoot, sent } = setup();
-    append(wikiRoot, 'wiki/entities/서진화학.md', '\n추가 줄\n');
-    k.rebuild();
-    const before = sent.length;
-    expect(k.page('wiki/entities/서진화학.md')?.title).toBe('서진화학');
-    expect(k.summary().changes).toBe(0);
-    expect(sent.length).toBe(before + 1);
-  });
-
-  it('맥락 화면처럼 사람이 고르지 않은 미리보기는 읽음으로 치지 않는다', () => {
-    const { k, wikiRoot } = setup();
-    append(wikiRoot, 'wiki/entities/서진화학.md', '\n추가 줄\n');
-    k.rebuild();
-    expect(k.page('wiki/entities/서진화학.md', { markSeen: false })?.title).toBe('서진화학');
-    expect(k.summary().changes).toBe(1);
-  });
-
-  it('markSeen·markAllSeen, 지운 문서는 기록에서 뺀다', () => {
-    const { k, wikiRoot } = setup();
-    append(wikiRoot, 'wiki/entities/서진화학.md', '\n추가\n');
-    append(wikiRoot, 'wiki/entities/해온정밀.md', '\n추가\n');
-    fs.rmSync(path.join(wikiRoot, 'wiki', 'entities', '동원산업.md'));
-    k.rebuild();
-    expect(k.summary().changes).toBe(3);
-    expect(k.markSeen(['wiki/entities/서진화학.md']).changes).toBe(2);
-    expect(k.markSeen(['wiki/entities/동원산업.md']).changes).toBe(1);
-    expect(k.markAllSeen().changes).toBe(0);
-  });
-
-  it('seen.json 이 깨졌으면 보존하고 경고, 기준선부터 다시', () => {
-    const dataDir = temp('wiki-radar-data-');
-    fs.writeFileSync(path.join(dataDir, 'seen.json'), '{깨짐', 'utf8');
-    const { k } = setup(dataDir);
-    expect(k.summary().warnings.some((w) => w.includes('seen.json'))).toBe(true);
-    expect(k.summary().changes).toBe(0);
-    expect(fs.readdirSync(dataDir).some((f) => f.startsWith('seen.json.broken-'))).toBe(true);
+    expect(k.summary().pageCount).toBe(12);
+    expect(sent.at(-1)?.pageCount).toBe(12);
+    expect(fs.existsSync(path.join(dataDir, 'seen.json'))).toBe(false);
   });
 
   it('log.md 가 없어도 동작한다', () => {
     const { k, wikiRoot } = setup();
     fs.rmSync(path.join(wikiRoot, 'log.md'));
     k.rebuild();
-    expect(k.feed().recentLog).toEqual([]);
+    expect(k.pending()).toEqual([]);
     expect(k.summary().pageCount).toBe(11);
   });
 });
 
 describe('KnowledgeService — 위키가 늦게 생길 때', () => {
-  it('위키 폴더가 없던 첫 실행은 기준선·보관을 확정하지 않고, 폴더가 생긴 뒤에 한다', () => {
+  it('위키 폴더가 없던 첫 실행은 보관을 확정하지 않고, 폴더가 생긴 뒤에 한다', () => {
     const dataDir = temp('wiki-radar-data-');
     const wikiRoot = path.join(temp('wiki-radar-late-'), 'WIKI');
     const k = new KnowledgeService({ wikiRoot, dataDir, getToday: () => TODAY, onChange: () => undefined });
     k.rebuild();
-    expect(fs.existsSync(path.join(dataDir, 'seen.json'))).toBe(false);
     expect(fs.existsSync(path.join(dataDir, 'pending.json'))).toBe(false);
 
     fs.cpSync(FIXTURE, wikiRoot, { recursive: true });
     k.rebuild();
-    expect(k.summary().changes).toBe(0);
-    expect(k.feed().firstRun).toBe(true);
     expect(k.pending().find((p) => p.date === '2026-08-01')?.status).toBe('archived');
     expect(k.summary().pending).toBe(2);
   });

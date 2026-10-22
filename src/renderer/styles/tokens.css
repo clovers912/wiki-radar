@@ -28,11 +28,6 @@
   --cyan: #5cc8dc; /* 초점·링크·켜짐 */
   --on-amber: #14202b;
 
-  /* "지금 작업" 패널(3단계 명세 §2 시안 색) */
-  --ctx-bg: #15303a;
-  --ctx-line: #2b5e6b;
-  --ctx-accent: #5cc8dc;
-
   /* 연휴 빗금 */
   --holiday: repeating-linear-gradient(135deg, var(--panel) 0 5px, var(--stripe) 5px 10px);
 

@@ -9,7 +9,7 @@ import { ContextService } from '../../src/main/context';
 import { KnowledgeService } from '../../src/main/knowledge';
 import { buildSnapshot } from '../../src/main/wiki/snapshot';
 
-const FIXTURE = path.resolve(__dirname, '../fixtures/wiki');
+const FIXTURE = path.resolve(__dirname, '../fixtures/wiki-stage3');
 const TODAY = '2026-09-23';
 const temps: string[] = [];
 

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseLogEntries } from '../../src/main/wiki/logParse';
 
-const LOG = fs.readFileSync(path.resolve(__dirname, '../fixtures/wiki/log.md'), 'utf8');
+const LOG = fs.readFileSync(path.resolve(__dirname, '../fixtures/wiki-stage3/log.md'), 'utf8');
 
 describe('parseLogEntries', () => {
   it('사본 log.md 의 항목 4개', () => {

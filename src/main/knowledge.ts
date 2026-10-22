@@ -1,19 +1,17 @@
-// 3단계 지식 상태 — 문서 색인·log.md·읽음 기록·판단 상태를 들고 있다가 위키가 바뀌면(스냅샷과 같은 시점) 다시 만들어
-// 요약을 방송한다. 계약: docs/stage3-contract.md §1·§3·§4. 위키에는 쓰지 않는다(데이터 폴더의 seen.json·pending.json 과
-// 판단을 결정했을 때의 반영 대기열만 쓴다).
+// 3단계 지식 상태(포크) — 맥락 리콜용 문서 색인·log.md·판단 상태를 들고 있다가 위키가 바뀌면(스냅샷과 같은 시점) 다시 만들어
+// 요약을 방송한다. 계약: docs/stage3-contract.md §1·§4. 위키에는 쓰지 않는다(데이터 폴더의 pending.json 과 판단을 결정했을 때의
+// 반영 대기열만 쓴다). 변경 피드·검색·미리보기(§3·§5)는 1.7.1 의 위키 문서 기능(wiki/docService)이 맡는다.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FeedState, KnowledgeSummary, PageView, PendingItem, QueueItem, SearchHit } from '../shared/types';
+import type { KnowledgeSummary, PendingItem, QueueItem } from '../shared/types';
 import { MAX_NOTE_LENGTH } from './config';
 import type { QueueStore } from './queue';
-import { PendingStore, SeenStore, type PendingRecord } from './store';
+import { PendingStore, type PendingRecord } from './store';
 import { addDays } from './wiki/calendar';
-import { computeFeed, isFeedTarget } from './wiki/feed';
-import { errCode, readTextFile, toPosix } from './wiki/fsutil';
+import { errCode, readTextFile } from './wiki/fsutil';
 import { parseLogEntries, type LogEntry } from './wiki/logParse';
 import { extractPending } from './wiki/pending';
-import { buildPageIndex, resolveLink, type IndexedPage, type PageIndex } from './wiki/pageIndex';
-import { searchPages } from './wiki/search';
+import { buildPageIndex, type PageIndex } from './wiki/pageIndex';
 
 const LOG = '[wiki-radar]';
 export const LOG_FILE = 'log.md';
@@ -24,7 +22,7 @@ const DECISION_TITLE_LENGTH = 200;
 
 export interface KnowledgeServiceOptions {
   wikiRoot: string;
-  /** seen.json·pending.json 을 두는 데이터 폴더 */
+  /** pending.json 을 두는 데이터 폴더 */
   dataDir: string;
   getToday: () => string;
   /** 다시 만들거나 읽음·판단 기록이 바뀔 때마다 */
@@ -43,12 +41,6 @@ export class KnowledgeService {
   private idx: PageIndex = { pages: new Map(), errors: [] };
   protected log: LogEntry[] = [];
   private warnings: string[] = [];
-  private seenStore: SeenStore | null = null;
-  /** 읽음 기록을 열지 못한 이유(열 때마다 다시 시도한다) */
-  private seenError: string | null = null;
-  /** 이번 실행이 읽음 기록을 처음 만들었는가 */
-  private baselined = false;
-  private feedState: FeedState = { firstRun: false, changes: [], recentLog: [] };
   private pendingStore: PendingStore | null = null;
   private pendingError: string | null = null;
   private pendingItems: PendingItem[] = [];
@@ -72,14 +64,10 @@ export class KnowledgeService {
     }
     const log = this.readLog(warnings);
     this.log = log.entries;
-    // 색인이나 log.md 를 못 읽은 채로 첫 실행의 기준선·보관을 확정하지 않는다 — 위키 폴더가 나중에 생기는 경우(감시기가
-    // 기다렸다 붙는다) 빈 기준선이 굳으면 그때 모든 문서가 "새 문서", 오래된 판단이 전부 "열림"이 된다. 다음 재색인에 다시 연다.
-    if (indexed && log.ok) {
-      this.openSeen();
-      this.openPending();
-    }
+    // 색인이나 log.md 를 못 읽은 채로 첫 실행의 보관을 확정하지 않는다 — 위키 폴더가 나중에 생기는 경우(감시기가
+    // 기다렸다 붙는다) 오래된 판단이 전부 "열림"이 된다. 다음 재색인에 다시 연다.
+    if (indexed && log.ok) this.openPending();
     this.warnings = warnings;
-    this.recomputeFeed();
     this.recomputePending();
     this.notify();
   }
@@ -93,42 +81,6 @@ export class KnowledgeService {
       warnings.push(`${LOG_FILE} 을(를) 읽지 못했습니다 (${errCode(err)})`);
       return { entries: [], ok: false };
     }
-  }
-
-  /**
-   * 읽음 기록을 연다(성공할 때까지 재색인마다 다시 시도). 첫 실행이면 지금 대상 문서 전부를 기준선으로 기록한다 —
-   * 기준선을 쓰지 못하면 저장소를 닫아 다음에 다시 시도한다
-   */
-  private openSeen(): void {
-    if (this.seenStore) return;
-    try {
-      this.seenStore = new SeenStore(this.opts.dataDir);
-      this.seenError = null;
-    } catch (err) {
-      this.seenError = `읽음 기록을 열지 못해 변경 피드가 꺼져 있습니다: ${describeError(err)}`;
-      return;
-    }
-    if (this.seenStore.firstRun) {
-      try {
-        this.seenStore.set(this.currentHashes());
-        this.baselined = true;
-      } catch (err) {
-        this.seenError = `읽음 기록을 저장하지 못했습니다: ${describeError(err)}`;
-        this.seenStore = null;
-      }
-    }
-  }
-
-  private currentHashes(): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const p of this.idx.pages.values()) if (isFeedTarget(p.path)) out[p.path] = p.hash;
-    return out;
-  }
-
-  private recomputeFeed(): void {
-    // 읽음 기록이 없으면 "전부 새 문서"가 아니라 변경 없음으로 둔다(경고로 알린다)
-    const seen = this.seenStore && !this.seenError ? this.seenStore.get() : this.currentHashes();
-    this.feedState = { ...computeFeed(this.idx, seen, this.log, this.opts.getToday()), firstRun: this.baselined };
   }
 
   /** 판단 상태 기록을 연다(성공할 때까지 재색인마다 다시 시도). 첫 실행이면 30일보다 오래된 항목을 보관으로 기록한다 */
@@ -246,91 +198,12 @@ export class KnowledgeService {
     return this.pending();
   }
 
-  feed(): FeedState {
-    return this.feedState;
-  }
-
-  /** 색인의 문서. 경로 표기(역슬래시·대소문자)가 달라도 찾는다. 없으면 undefined */
-  protected find(relPath: string): IndexedPage | undefined {
-    const rel = toPosix(relPath).replace(/^(\.\/)+/, '');
-    const exact = this.idx.pages.get(rel);
-    if (exact) return exact;
-    const key = rel.normalize('NFC').toLowerCase();
-    for (const page of this.idx.pages.values()) {
-      if (page.path.normalize('NFC').toLowerCase() === key) return page;
-    }
-    return undefined;
-  }
-
-  /**
-   * 미리보기용 문서. 색인에 없으면 null. 열면 읽음으로 기록한다(명세 §3) — 맥락 화면처럼 사람이 고르지 않고 저절로 띄운
-   * 미리보기는 markSeen:false 로 불러 변경 피드에서 사라지지 않게 한다
-   */
-  page(relPath: string, opts: { markSeen?: boolean } = {}): PageView | null {
-    const page = this.find(relPath);
-    if (!page) return null;
-    const mark = opts.markSeen !== false;
-    if (mark && isFeedTarget(page.path) && this.seenStore && this.seenStore.get()[page.path] !== page.hash) {
-      try {
-        this.seenStore.set({ [page.path]: page.hash });
-        this.recomputeFeed();
-        this.notify();
-      } catch (err) {
-        console.warn(`${LOG} 읽음을 기록하지 못함:`, describeError(err));
-      }
-    }
-    const links: Record<string, string | null> = {};
-    for (const target of page.links) links[target] = resolveLink(this.idx, target);
-    return {
-      path: page.path,
-      title: page.title,
-      kind: page.kind,
-      fm: { ...page.fm, tags: [...page.fm.tags], aliases: [...page.fm.aliases] },
-      body: page.body,
-      links,
-      mtime: new Date(page.mtimeMs).toISOString(),
-    };
-  }
-
-  search(query: string): SearchHit[] {
-    return searchPages(this.idx, query);
-  }
-
-  /** 문서들을 읽음으로. 색인에 없는 경로(지운 문서)는 기록에서 뺀다. 쓰지 못하면 예외 */
-  markSeen(relPaths: string[]): KnowledgeSummary {
-    const store = this.requireSeen();
-    const set: Record<string, string> = {};
-    const gone: string[] = [];
-    for (const rel of relPaths) {
-      const page = this.find(rel);
-      if (page) set[page.path] = page.hash;
-      else gone.push(toPosix(rel));
-    }
-    if (Object.keys(set).length) store.set(set);
-    if (gone.length) store.remove(gone);
-    this.recomputeFeed();
-    this.notify();
-    return this.summary();
-  }
-
-  markAllSeen(): KnowledgeSummary {
-    return this.markSeen(this.feedState.changes.map((c) => c.path));
-  }
-
-  private requireSeen(): SeenStore {
-    if (!this.seenStore || this.seenError) throw new Error(this.seenError ?? '읽음 기록을 열지 못했습니다');
-    return this.seenStore;
-  }
-
   summary(): KnowledgeSummary {
     const warnings = [...this.warnings];
-    if (this.seenStore?.warning) warnings.push(this.seenStore.warning);
-    if (this.seenError) warnings.push(this.seenError);
     if (this.pendingStore?.warning) warnings.push(this.pendingStore.warning);
     if (this.pendingError) warnings.push(this.pendingError);
     return {
       pageCount: this.idx.pages.size,
-      changes: this.feedState.changes.length,
       pending: this.pendingItems.filter((p) => p.status === 'open').length,
       contextEnabled: this.contextEnabled,
       warnings,

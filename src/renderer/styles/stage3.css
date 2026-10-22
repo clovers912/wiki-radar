@@ -1,0 +1,335 @@
+/* 3단계(포크) — 판단 대기함·맥락 리콜 화면. 변경·검색·미리보기는 wiki.css(1.7.1) 가 맡는다 */
+
+:root {
+  /* "지금 작업" 패널(3단계 명세 §2 시안 색) */
+  --ctx-bg: #15303a;
+  --ctx-line: #2b5e6b;
+  --ctx-accent: #5cc8dc;
+}
+
+/* ── 풀스크린: 판단·맥락 화면 ── */
+.kv {
+  grid-column: 2 / -1;
+  min-width: 0;
+  min-height: 0;
+  padding: 28px 36px 40px;
+}
+
+.kv-inner {
+  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.hit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hit {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-align: left;
+  color: var(--text);
+}
+
+.hit:hover {
+  border-color: var(--line-strong);
+}
+
+.hit-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.hit-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hit-head .chip {
+  height: 24px;
+}
+
+.hit-path {
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+/* 판단 화면: 목록 384px | 상세 */
+.pv {
+  grid-column: 2 / -1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 384px minmax(0, 1fr);
+}
+
+.pv-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pv-filter {
+  height: 32px;
+  padding: 0 12px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-12-5);
+  color: var(--text-2);
+}
+
+.pv-filter.is-on {
+  border-color: var(--cyan);
+  color: var(--text);
+}
+
+.pv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pv-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  text-align: left;
+  color: var(--text);
+}
+
+.pv-row:hover {
+  background: var(--panel);
+}
+
+.pv-row.is-selected {
+  background: var(--selected);
+  border-color: var(--line-strong);
+}
+
+.pv-row-text {
+  font-size: var(--fs-13-5);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.pv-row-meta {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+
+.pv-detail {
+  overflow-y: auto;
+}
+
+.pv-log-head {
+  font-size: var(--fs-13-5);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.pv-block {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--nav);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: var(--fs-13);
+  line-height: 1.6;
+  color: var(--text-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.pv-text {
+  color: var(--text);
+  border-color: var(--amber-line);
+}
+
+.pv-decision {
+  font-size: var(--fs-15);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.pv-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pv-input {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.pv-input:focus {
+  border-color: var(--cyan);
+  outline: none;
+}
+
+.pv-actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* 맥락 화면 */
+.cv-docs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hit.is-selected {
+  background: var(--ctx-bg);
+  border-color: var(--ctx-line);
+}
+
+.ctx-app--full {
+  margin-left: 0;
+  margin-right: 6px;
+}
+
+.cv-preview {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* ── 사이드바: "지금 작업" 패널 ── */
+/* ── "지금 작업" 패널(3단계) — 머리 아래, 목록 위 ── */
+.ctx-panel {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 12px 10px;
+  padding: 10px 12px;
+  background: var(--ctx-bg);
+  border: 1px solid var(--ctx-line);
+  border-radius: var(--radius-lg);
+}
+
+.ctx-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-12);
+  font-weight: 600;
+  color: var(--ctx-accent);
+}
+
+.ctx-app {
+  margin-left: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--ctx-line);
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.ctx-title {
+  overflow: hidden;
+  font-size: var(--fs-13);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-docs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ctx-doc {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 6px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  color: var(--text);
+}
+
+.ctx-doc:hover {
+  background: rgba(92, 200, 220, 0.08);
+}
+
+.ctx-doc-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-13);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-doc-kind {
+  flex-shrink: 0;
+  font-size: var(--fs-11);
+  color: var(--text-3);
+}
+
+.ctx-tasks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+  padding: 4px 6px;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ctx-line);
+  font-size: var(--fs-12-5);
+  color: var(--text-2);
+}
+
+.ctx-tasks strong {
+  color: var(--ctx-accent);
+}
+
+.ctx-tasks:hover {
+  color: var(--text);
+}
+
+/* 상태 줄: VOC 칸이 없으면(공개판) 변경·판단·반영을 같은 너비로 — sidebar.css 는 첫 칸(VOC)만 넓게 잡는다 */
+.sb-status--changes:not(.sb-status--voc) {
+  grid-template-columns: none;
+  grid-auto-columns: minmax(0, 1fr);
+}

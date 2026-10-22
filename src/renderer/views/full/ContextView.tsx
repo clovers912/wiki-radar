@@ -1,24 +1,26 @@
-// 풀스크린 "맥락"(3단계 명세 §2): 지금 작업 중인 창과 맞는 문서 3개, 1위 문서 미리보기, 그 업체의 열린 할 일.
-// 활성 창을 읽을 수 없으면(koffi 를 불러오지 못함) 꺼져 있다고 알린다.
+// 풀스크린 "맥락"(3단계 명세 §2 — 포크): 지금 작업 중인 창과 맞는 문서 3개, 고른 문서 미리보기, 그 업체의 열린 할 일.
+// 미리보기는 1.7.1 위키 미리보기(WikiPreview)를 쓴다. 활성 창을 읽을 수 없으면(koffi 를 불러오지 못함) 꺼져 있다고 알린다.
 import { useState, type ReactElement } from 'react';
 import type { ContextInfo, Task } from '../../../shared/types';
 import { EmptyState } from '../../components/StateMessage';
 import { cls } from '../../lib/cls';
 import { kindLabel } from '../../lib/knowledge';
-import { PagePreview } from './PagePreview';
+import { WikiPreview } from './wiki/WikiPreview';
 
 export interface ContextViewProps {
   info: ContextInfo | null;
   /** 요약을 아직 못 받았으면 null */
   enabled: boolean | null;
   tasks: Task[];
-  version: number;
-  onOpenPage: (relPath: string) => void;
+  /** 위키 문서 요약 revision — 바뀌면 미리보기가 문서를 다시 확인한다 */
+  revision: number;
   onOpenFile: (relPath: string) => void;
+  onOpenTeamDoc: (relPath: string) => void;
   onOpenTask: (taskId: string) => void;
+  notify: (message: string) => void;
 }
 
-export function ContextView({ info, enabled, tasks, version, onOpenPage, onOpenFile, onOpenTask }: ContextViewProps): ReactElement {
+export function ContextView({ info, enabled, tasks, revision, onOpenFile, onOpenTeamDoc, onOpenTask, notify }: ContextViewProps): ReactElement {
   const [picked, setPicked] = useState<string | null>(null);
   const docs = info?.docs ?? [];
   const shown = docs.find((d) => d.path === picked) ?? docs[0] ?? null;
@@ -38,7 +40,7 @@ export function ContextView({ info, enabled, tasks, version, onOpenPage, onOpenF
           ) : (
             <p className="qv-lead">
               {enabled === false
-                ? '활성 창을 읽을 수 없어 꺼져 있습니다. (빌드한 exe 에서는 4단계 전까지 꺼진 채로 동작합니다.)'
+                ? '활성 창을 읽을 수 없어 꺼져 있습니다.'
                 : '지금 작업 중인 창과 맞는 위키 문서가 없습니다. 업체·주제 이름이 든 파일이나 Obsidian 문서를 열면 여기에 나타납니다.'}
             </p>
           )}
@@ -96,7 +98,13 @@ export function ContextView({ info, enabled, tasks, version, onOpenPage, onOpenF
 
             {shown && (
               <section className="qv-section cv-preview" aria-label="문서 미리보기">
-                <PagePreview relPath={shown.path} onOpenPage={onOpenPage} onOpenFile={onOpenFile} version={version} compact markSeen={false} />
+                <WikiPreview
+                  doc={{ source: 'personal', path: shown.path }}
+                  revision={revision}
+                  onOpenFile={onOpenFile}
+                  onOpenTeamDoc={onOpenTeamDoc}
+                  notify={notify}
+                />
               </section>
             )}
           </>

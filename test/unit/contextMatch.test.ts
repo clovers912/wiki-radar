@@ -6,7 +6,7 @@ import { buildMatchTerms, cleanWindowTitle, matchContext, type MatchTerm } from 
 import { parseLinkRaw } from '../../src/main/wiki/mappings';
 import { buildPageIndex, type PageIndex } from '../../src/main/wiki/pageIndex';
 
-const ROOT = path.resolve(__dirname, '../fixtures/wiki');
+const ROOT = path.resolve(__dirname, '../fixtures/wiki-stage3');
 const idx = buildPageIndex(ROOT);
 const maps = parseLinkRaw(fs.readFileSync(path.join(ROOT, '_raw-link/link_raw.py'), 'utf8'));
 const terms = buildMatchTerms(idx, maps);

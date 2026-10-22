@@ -1,5 +1,6 @@
 // 활성 창 읽기(3단계 명세 §2) — koffi 로 Win32 를 부른다. koffi 는 미리 빌드된 바이너리라 설치 때 컴파일이 없다.
-// 불러오지 못하면(다른 OS·패키지에 node_modules 없음 등) null 을 돌려주고 맥락 리콜만 꺼진다.
+// koffi 는 index.ts 의 loadKoffi 로 받는다(설치본은 resources/koffi, 개발은 node_modules — 알림 보류 감지와 같은 로더).
+// 불러오지 못하면(다른 OS 등) null 을 돌려주고 맥락 리콜만 꺼진다.
 // 창 제목은 돌려주기만 하고 어디에도 남기지 않는다(경고 문장에도 넣지 않는다).
 
 export interface WindowSample {
@@ -22,10 +23,10 @@ function utf16(buf: Uint16Array, n: number): string {
   return String.fromCharCode(...buf.subarray(0, Math.max(0, Math.min(n, buf.length))));
 }
 
-export async function createWin32WindowReader(warn: (message: string) => void = () => undefined): Promise<WindowReader | null> {
+export function createWin32WindowReader(loadKoffi: () => unknown, warn: (message: string) => void = () => undefined): WindowReader | null {
   if (process.platform !== 'win32') return null;
   try {
-    const mod = (await import('koffi')) as unknown as { default?: typeof import('koffi') } & typeof import('koffi');
+    const mod = loadKoffi() as { default?: typeof import('koffi') } & typeof import('koffi');
     const koffi = mod.default ?? mod;
     const user32 = koffi.load('user32.dll');
     const kernel32 = koffi.load('kernel32.dll');

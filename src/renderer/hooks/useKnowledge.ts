@@ -1,4 +1,4 @@
-// 지식 요약(문서 수·변경·판단·맥락 켜짐) 구독 훅(3단계). useQueue 와 같은 모양 — 처음 한 번 읽고 이후 main 의 이벤트로 갱신한다.
+// 지식 요약(문서 수·판단·맥락 켜짐) 구독 훅(3단계 — 포크). useQueue 와 같은 모양 — 처음 한 번 읽고 이후 main 의 이벤트로 갱신한다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KnowledgeSummary, RadarAPI } from '../../shared/types';
 import { getRadar } from '../api';
@@ -17,7 +17,6 @@ export function normalizeKnowledge(raw: unknown): KnowledgeSummary {
   const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   return {
     pageCount: count(r.pageCount),
-    changes: count(r.changes),
     pending: count(r.pending),
     contextEnabled: r.contextEnabled === true,
     warnings: Array.isArray(r.warnings) ? r.warnings.filter((w): w is string => typeof w === 'string') : [],
@@ -27,10 +26,10 @@ export function normalizeKnowledge(raw: unknown): KnowledgeSummary {
 export interface KnowledgeHook {
   supported: boolean;
   summary: KnowledgeSummary | null;
-  /** 새 요약을 받을 때마다 늘어난다 — 화면이 목록(변경·판단)을 다시 읽는 신호 */
+  /** 새 요약을 받을 때마다 늘어난다 — 화면이 판단 목록을 다시 읽는 신호 */
   version: number;
   refresh: () => void;
-  /** 직접 받은 요약(markSeen 등의 응답)을 반영한다 */
+  /** 직접 받은 요약을 반영한다 */
   accept: (raw: unknown) => void;
 }
 

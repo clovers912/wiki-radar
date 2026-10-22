@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildPageIndex, kindOf, parseWikiLinks, resolveLink } from '../../src/main/wiki/pageIndex';
 
-const FIXTURE = path.resolve(__dirname, '../fixtures/wiki');
+const FIXTURE = path.resolve(__dirname, '../fixtures/wiki-stage3');
 const temps: string[] = [];
 
 function copyFixture(): string {

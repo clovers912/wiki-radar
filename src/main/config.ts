@@ -9,10 +9,8 @@ import type { Holiday } from '../shared/types';
 /**
  * 실제 위키(마스터 볼트) 기본 위치. 테스트는 WIKI_RADAR_WIKI 로 사본을 가리킨다.
  *
- * 2026-09-29 변경: 이전 기본값 `~/OneDrive/Obsidian/WIKI` 는 이 PC에 없었고
- * OneDrive 가 아무것도 동기화하지 않아 앞으로 생길 것도 아니었다. 업무 위키
- * (`00_AILAB\02_위키`)는 스키마가 다르고 반출 범위가 엮이므로 겨냥하지 않고,
- * upstream 스키마를 쓰는 개인 볼트를 따로 두었다.
+ * 2026-09-29 변경(소유자 PC): 이전 기본값 `~/OneDrive/Obsidian/WIKI` 는 이 PC에 없고 OneDrive 가 동기화하지 않는다.
+ * 업무 위키(`00_AILAB\02_위키`)는 스키마가 달라 겨냥하지 않고, upstream 스키마를 쓰는 개인 볼트를 따로 두었다.
  */
 export const DEFAULT_WIKI_ROOT = path.join(os.homedir(), 'Obsidian', 'WIKI');
 
@@ -48,9 +46,7 @@ export const MAX_QUEUE_ID_LENGTH = 128;
 /** 처리 결과 저장: 담당자·처리 내용(메모) 길이 제한 */
 export const MAX_OWNER_LENGTH = 2000;
 export const MAX_NOTE_LENGTH = 8000;
-/** 3단계: 검색어 길이 · 한 번에 읽음 표시할 문서 수 · 판단 항목 ID 길이 */
-export const MAX_QUERY_LENGTH = 200;
-export const MAX_SEEN_BATCH = 500;
+/** 3단계(포크): 판단 항목 ID 길이 */
 export const MAX_PENDING_ID_LENGTH = 64;
 
 /** claude 실행 파일 기본 위치(WIKI_RADAR_CLAUDE 도 PATH 에도 없을 때). */
@@ -70,12 +66,63 @@ export interface AppConfig {
    */
   dataDir: string | null;
   /**
-   * WIKI_RADAR_FAKE_WINDOW="<실행 파일>|<창 제목>" — 활성 창 대신 이 값을 맥락으로 쓴다(테스트·스크린샷용, 3단계).
+   * 앱 시계(2.9단계 §7-2). WIKI_RADAR_NOW 를 주면 그 시각에서 시작해 실제 시간만큼 흐른다(fixed:true) — 이때 오늘도 이 시계에서 나온다.
+   * 없으면 실제 시각
+   */
+  clock: AppClock;
+  /**
+   * WIKI_RADAR_FAKE_WINDOW="<실행 파일>|<창 제목>" — 활성 창 대신 이 값을 맥락으로 쓴다(테스트·스크린샷용, 3단계 — 포크).
    * 없으면 null → 실제 활성 창을 읽는다
    */
   fakeWindow: { exe: string; title: string } | null;
   /** 설정을 읽다 생긴 문제(무시한 값 등). 시작할 때 로그로 남긴다 */
   warnings: string[];
+}
+
+/** 앱 시계. 시험 모드의 __radarTest.setNow 가 옮긴다 */
+export interface AppClock {
+  now(): Date;
+  /** WIKI_RADAR_NOW(또는 set)로 정한 시계인가 */
+  readonly fixed: boolean;
+  /** 시계를 그 시각으로 옮긴다(그 뒤로 실제 시간만큼 흐른다). 모양이 틀리면 거짓 */
+  set(text: string): boolean;
+}
+
+const DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+/** 'YYYY-MM-DDTHH:mm[:ss]'(로컬) → Date. 달력·시각에 없는 값이면 null */
+export function parseLocalDateTime(text: string): Date | null {
+  const m = DATETIME_RE.exec(text.trim());
+  if (!m) return null;
+  const [y, mo, d, h, mi, sec] = [m[1], m[2], m[3], m[4], m[5], m[6] ?? '0'].map(Number);
+  if (h > 23 || mi > 59 || sec > 59) return null;
+  const date = new Date(y, mo - 1, d, h, mi, sec, 0);
+  if (date.getFullYear() !== y || date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
+  return date;
+}
+
+/** start 를 주면 그 시각에서 실제 시간만큼 흐르는 시계, 없으면 실제 시각(set 으로 고정 시계가 된다) */
+export function createClock(start: Date | null, realNow: () => number = Date.now): AppClock {
+  let base = start ? start.getTime() : null;
+  let at = realNow();
+  return {
+    now: () => new Date(base === null ? realNow() : base + (realNow() - at)),
+    get fixed() {
+      return base !== null;
+    },
+    set(text: string): boolean {
+      const d = parseLocalDateTime(text);
+      if (!d) return false;
+      base = d.getTime();
+      at = realNow();
+      return true;
+    },
+  };
+}
+
+/** 로컬 시각 'YYYY-MM-DDTHH:mm:ss'(시험 기록·로그용) */
+export function localDateTimeString(d: Date): string {
+  return `${localDateString(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 }
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -120,7 +167,7 @@ function readHolidays(warnings: string[]): Holiday[] {
 }
 
 /** 환경 변수에서 설정을 읽는다. env 를 넘기면 그것을 쓴다(시험용). */
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+export function loadConfig(env: NodeJS.ProcessEnv = process.env, realNow: () => number = Date.now): AppConfig {
   const warnings: string[] = [];
 
   const wikiEnv = env.WIKI_RADAR_WIKI?.trim();
@@ -132,6 +179,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (isValidDateString(todayEnv)) fixedToday = todayEnv;
     else warnings.push(`WIKI_RADAR_TODAY 값이 YYYY-MM-DD 날짜가 아니라 무시함: ${todayEnv}`);
   }
+
+  // 시험 시계(2.9단계 §7-2): WIKI_RADAR_NOW 가 WIKI_RADAR_TODAY 를 이긴다
+  let start: Date | null = null;
+  const nowEnv = env.WIKI_RADAR_NOW?.trim();
+  if (nowEnv) {
+    start = parseLocalDateTime(nowEnv);
+    if (!start) warnings.push(`WIKI_RADAR_NOW 값이 YYYY-MM-DDTHH:mm 시각이 아니라 무시함: ${nowEnv}`);
+    else if (fixedToday && fixedToday !== localDateString(start)) {
+      warnings.push(`WIKI_RADAR_NOW(${nowEnv})와 WIKI_RADAR_TODAY(${fixedToday})의 날짜가 달라 WIKI_RADAR_NOW 를 씀`);
+    }
+  }
+  const clock = createClock(start, realNow);
 
   const userDataEnv = env.WIKI_RADAR_USER_DATA?.trim();
   const userDataDir = userDataEnv ? path.resolve(userDataEnv) : null;
@@ -149,7 +208,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     else warnings.push('WIKI_RADAR_FAKE_WINDOW 값이 "<실행 파일>|<창 제목>" 모양이 아니라 무시함');
   }
 
-  return { wikiRoot, fixedToday, holidays: readHolidays(warnings), userDataDir, dataDir, fakeWindow, warnings };
+  return { wikiRoot, fixedToday, holidays: readHolidays(warnings), userDataDir, dataDir, clock, fakeWindow, warnings };
 }
 
 /** 데이터 폴더를 정한다. 설정에 없으면 Electron 사용자 데이터 폴더(app.getPath('userData')). */
@@ -199,7 +258,10 @@ export function findClaudePath(env: NodeJS.ProcessEnv = process.env, exists: (p:
   return { path: DEFAULT_CLAUDE_PATH, source: 'default', exists: exists(DEFAULT_CLAUDE_PATH) };
 }
 
-/** 지금 기준의 '오늘'. 고정 날짜가 있으면 그것, 없으면 로컬 오늘. */
-export function currentToday(config: Pick<AppConfig, 'fixedToday'>): string {
+/**
+ * 지금 기준의 '오늘'. 시계를 WIKI_RADAR_NOW(·setNow)로 정했으면 그 시계의 날짜, 아니면 고정 날짜(WIKI_RADAR_TODAY), 없으면 로컬 오늘.
+ */
+export function currentToday(config: Pick<AppConfig, 'fixedToday'> & { clock?: AppClock }): string {
+  if (config.clock?.fixed) return localDateString(config.clock.now());
   return config.fixedToday ?? localDateString();
 }

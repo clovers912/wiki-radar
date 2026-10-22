@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { parseLogEntries } from '../../src/main/wiki/logParse';
 import { PENDING_MARKERS, extractPending, pendingId } from '../../src/main/wiki/pending';
 
-const LOG = fs.readFileSync(path.resolve(__dirname, '../fixtures/wiki/log.md'), 'utf8');
+const LOG = fs.readFileSync(path.resolve(__dirname, '../fixtures/wiki-stage3/log.md'), 'utf8');
 const items = extractPending(parseLogEntries(LOG));
 const fromText = (text: string) => extractPending(parseLogEntries(text));
 
