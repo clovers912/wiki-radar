@@ -18,6 +18,10 @@ export const RESULTS_DIR = path.join(PROJECT_ROOT, 'test-results');
 export const FAKE_CLAUDE = path.join(PROJECT_ROOT, 'test', 'fixtures', 'fake-claude.mjs');
 /** 실제 위키(마스터 볼트). e2e 는 이 안을 앱에 주지 않는다 */
 export const REAL_WIKI = path.join(os.homedir(), 'OneDrive', 'Obsidian', 'WIKI');
+/** 실제 위키의 지금 자리(포크 — 2026-09-29 개설한 개인 볼트, config.ts DEFAULT_WIKI_ROOT). 옛 자리와 함께 막는다 */
+export const REAL_WIKIS: readonly string[] = [REAL_WIKI, path.join(os.homedir(), 'Obsidian', 'WIKI')];
+/** 3단계(포크) 판단 대기함·맥락 리콜 시험용 위키 사본 */
+export const FIXTURE_WIKI_STAGE3 = path.join(PROJECT_ROOT, 'test', 'fixtures', 'wiki-stage3');
 /** 시험용 가짜 voc-cli(2.6단계 명세 §9). e2e 는 실제 voc-cli(jar)·운영 VOC 를 절대 부르지 않는다 */
 export const FAKE_VOC_CLI = path.join(PROJECT_ROOT, 'test', 'fixtures', 'fake-voc-cli.mjs');
 /** 가짜 voc-cli 의 자료(tickets.json·users.json…). launchApp 은 임시 폴더에 복사해 준다 — 원본은 읽기만 한다 */
@@ -161,7 +165,7 @@ export async function launchApp({
   const devProblem = devBuildProblem(fs.readFileSync(BUILD_MAIN, 'utf8'));
   if (devProblem) throw new Error(devProblem);
   // 2단계부터 앱은 위키에 쓴다. e2e 가 실제 위키를 가리키는 일은 어떤 경우에도 없어야 한다.
-  if (isInside(REAL_WIKI, wiki)) throw new Error(`e2e 는 실제 위키를 쓰지 않는다: ${wiki}`);
+  if (REAL_WIKIS.some((real) => isInside(real, wiki))) throw new Error(`e2e 는 실제 위키를 쓰지 않는다: ${wiki}`);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined) env[key] = value;
@@ -199,7 +203,7 @@ export async function launchApp({
     if (team) {
       // 시험 사본·실제 위키·저장소 안을 NAS·사본으로 쓰지 않는다
       for (const p of [team.remote, team.local]) {
-        if (isInside(PROJECT_ROOT, p) || isInside(REAL_WIKI, p) || !isInside(os.tmpdir(), p)) {
+        if (isInside(PROJECT_ROOT, p) || REAL_WIKIS.some((real) => isInside(real, p)) || !isInside(os.tmpdir(), p)) {
           throw new Error(`e2e 의 팀 위키는 임시 폴더만 쓴다: ${p}`);
         }
       }
@@ -248,6 +252,8 @@ export async function launchApp({
     fs.writeFileSync(f, typeof teamSettings === 'string' ? teamSettings : JSON.stringify(teamSettings), 'utf8');
     env.WIKI_RADAR_TEAM_SETTINGS = f;
   }
+  // 시험이 실제 활성 창(개발자의 화면)을 읽지 않게: 물려받은 가짜 창 값은 지우고 env 로 준 것만 쓴다(3단계 — 포크)
+  delete env.WIKI_RADAR_FAKE_WINDOW;
   for (const [key, value] of Object.entries(extraEnv ?? {})) env[key] = value;
   // 이 변수가 남아 있으면 electron 이 node 처럼 돌아 창이 뜨지 않는다(VS Code 터미널 등에서 물려받는 경우).
   delete env.ELECTRON_RUN_AS_NODE;
@@ -535,13 +541,31 @@ export interface WikiSandbox {
   dispose(): void;
 }
 
-/** 테스트 사본(test/fixtures/wiki)을 os.tmpdir 아래에 복사한다. 원본은 읽기만 한다. */
-export function createWikiSandbox(prefix = 'wiki-radar-e2e-s2-'): WikiSandbox {
+/**
+ * 테스트 사본(test/fixtures/wiki — fixture 로 바꿀 수 있다)을 os.tmpdir 아래에 복사한다. 원본은 읽기만 한다.
+ * mailInWiki 면 raw/mail 을 위키 사본에 그대로 둔다(포크 — IMAP 수집기가 볼트 raw/mail 에 쌓는 모양). file('raw/mail/…') 도 위키 쪽.
+ */
+export function createWikiSandbox(prefix = 'wiki-radar-e2e-s2-', opts: { fixture?: string; mailInWiki?: boolean } = {}): WikiSandbox {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   const wiki = path.join(root, 'wiki');
   const data = path.join(root, 'data');
-  fs.cpSync(FIXTURE_WIKI, wiki, { recursive: true });
+  fs.cpSync(opts.fixture ?? FIXTURE_WIKI, wiki, { recursive: true });
   fs.mkdirSync(data, { recursive: true });
+  if (opts.mailInWiki) {
+    const fileInWiki = (rel: string) => path.join(wiki, ...rel.split('/'));
+    return {
+      root,
+      wiki,
+      data,
+      file: fileInWiki,
+      read: (rel) => fs.readFileSync(fileInWiki(rel), 'utf8'),
+      readData: <T>(name: string) => {
+        const p = path.join(data, name);
+        return fs.existsSync(p) ? (JSON.parse(fs.readFileSync(p, 'utf8')) as T) : undefined;
+      },
+      dispose: () => removeDir(root),
+    };
+  }
   // 메일은 위키가 아니라 앱 데이터 메일 보관소에 있다(2.15 — 실제로도 2026-10-20 에 옮겼다). 시험 사본도 같은 모양으로:
   // 위키 사본의 raw/mail → <데이터>/mail-store/raw/mail. file('raw/mail/…') 은 보관소 쪽 경로다.
   const store = path.join(data, 'mail-store');
@@ -576,6 +600,8 @@ export interface SandboxLaunchOptions {
   sandbox?: WikiSandbox;
   /** closeApp 이 샌드박스를 지우는가(기본 true). 다시 띄울 샌드박스면 false */
   disposeOnClose?: boolean;
+  /** 더 넣을 환경 변수(LaunchOptions.env 와 같다 — WIKI_RADAR_FAKE_WINDOW 등) */
+  env?: Record<string, string>;
 }
 
 /**
@@ -600,6 +626,7 @@ export async function launchSandboxApp(
       draftDelayMs: opts.draftDelayMs,
       smtp: opts.smtp,
       voc: opts.voc,
+      env: opts.env,
     });
     if (opts.disposeOnClose !== false) sandboxes.set(app, sandbox);
     return { app, sandbox };

@@ -85,28 +85,35 @@ async function fakePop3(): Promise<FakePop3> {
   return s;
 }
 
-test('수집 → 보관소에 새 메일 → 메일함 → [할 일로] 메일 ID · 위키 raw/mail 은 읽지 않음 · DELE 없음', async () => {
+test('수집 → 보관소에 새 메일 → 메일함 → [할 일로] 메일 ID · 위키 raw/mail 도 읽음(포크) · DELE 없음', async () => {
   const pop = await fakePop3();
   sandbox = createWikiSandbox('wiki-radar-e2e-215-');
   // 위키 쪽 수집기 흔적(읽기만) — 분류 규칙 하나
   fs.mkdirSync(path.join(sandbox.wiki, '_mail-ingest'), { recursive: true });
   fs.writeFileSync(path.join(sandbox.wiki, '_mail-ingest', 'rules.txt'), 'from@ | daeryuk.example | 대륙물산\n');
-  // 위키에 raw/mail 이 남아 있어도 Radar 는 읽지 않는다
+  // 위키 raw/mail 도 메일함에 보인다(포크 — IMAP 수집기가 볼트에 쌓는다). 앱은 거기에 쓰지 않는다
   const stray = path.join(sandbox.wiki, 'raw', 'mail', '대륙물산', '2026');
   fs.mkdirSync(stray, { recursive: true });
-  fs.copyFileSync(sandbox.file('raw/mail/대륙물산/2026/2026-09-21_1100_박담당_자재 단가 문의_d1d2d3.md'), path.join(stray, '2026-09-30_0900_박담당_위키에 남은 메일_aaaaaa.md'));
+  // 다른 메일로 보이게 제목·Message-ID·UIDL 을 바꾼 사본(같은 ID 면 메일함이 한 통으로 합친다)
+  const strayText = sandbox
+    .read('raw/mail/대륙물산/2026/2026-09-21_1100_박담당_자재 단가 문의_d1d2d3.md')
+    .replace('subject: "자재 단가 문의 드립니다"', 'subject: "위키에 남은 메일"')
+    .replace('message_id: "dr-1@daeryuk.example"', 'message_id: "stray-1@daeryuk.example"')
+    .replace('uidl: "uidl-dr-1"', 'uidl: "uidl-stray-1"');
+  fs.writeFileSync(path.join(stray, '2026-09-30_0900_박담당_위키에 남은 메일_aaaaaa.md'), strayText, 'utf8');
   app = await launchApp({ wiki: sandbox.wiki, dataDir: sandbox.data, now: NOW });
   logs = watchLogs(app);
   const page: Page = await windowByMode(app, 'sidebar');
-  await expect.poll(async () => (await page.evaluate(() => window.radar.getMailbox!())).total, { timeout: 20_000 }).toBe(FIXTURE_MAILS);
+  await expect.poll(async () => (await page.evaluate(() => window.radar.getMailbox!())).total, { timeout: 20_000 }).toBe(FIXTURE_MAILS + 1);
 
+  // 포크: POP3 수집은 기본 꺼짐 — 켜야 받는다
   const before: MailCollectStatus = await page.evaluate(() => window.radar.getMailCollect!());
-  expect(before.state).toBe('noAccount');
+  expect(before.state).toBe('off');
   expect(before.store.newMail).toBe(path.join(sandbox.data, 'mail-store'));
 
   await test.step('계정 저장 → [지금 받기]: 새 메일 2통이 보관소에', async () => {
     const saved = await page.evaluate(
-      ({ port, user, pass }) => window.radar.saveSettings!('mailIn', { host: '127.0.0.1', port, ssl: false, user, secret: { key: 'mailIn.pass', action: 'set', value: pass } } as never),
+      ({ port, user, pass }) => window.radar.saveSettings!('mailIn', { host: '127.0.0.1', port, ssl: false, user, enabled: true, secret: { key: 'mailIn.pass', action: 'set', value: pass } } as never),
       { port: pop.port, user: FAKE_SMTP_USER, pass: POP3_PASS },
     );
     expect(saved.view.secrets['mailIn.pass']).toMatchObject({ saved: true });
@@ -119,12 +126,12 @@ test('수집 → 보관소에 새 메일 → 메일함 → [할 일로] 메일 I
   });
 
   let newPath = '';
-  await test.step('메일함: 보관소의 옛 메일 + 새 메일(위키에 남은 메일은 안 보임), 새 메일 읽기', async () => {
+  await test.step('메일함: 보관소의 옛 메일 + 새 메일 + 위키 raw/mail 의 메일, 새 메일 읽기', async () => {
     await expect
       .poll(async () => (await page.evaluate(() => window.radar.refreshMailbox!())).total, { timeout: 20_000 })
-      .toBe(FIXTURE_MAILS + 2);
+      .toBe(FIXTURE_MAILS + 3);
     const stray = await page.evaluate(() => window.radar.listMailThreads!({ filter: 'all', query: '위키에 남은', offset: 0, limit: 50 }));
-    expect(stray.total).toBe(0);
+    expect(stray.total).toBe(1);
     const list = await page.evaluate(() => window.radar.listMailThreads!({ filter: 'all', query: '자재 단가', offset: 0, limit: 50 }));
     const th = list.threads.find((t) => t.subject.includes('10월 자재 단가'))!;
     expect(th).toBeTruthy();
@@ -187,7 +194,7 @@ test('원본 보기: HTML 메일 — 본문 속 그림(cid)은 보이고 외부 
   logs = watchLogs(app);
   const page: Page = await windowByMode(app, 'sidebar');
   await page.evaluate(
-    ({ port, user, pass }) => window.radar.saveSettings!('mailIn', { host: '127.0.0.1', port, ssl: false, user, secret: { key: 'mailIn.pass', action: 'set', value: pass } } as never),
+    ({ port, user, pass }) => window.radar.saveSettings!('mailIn', { host: '127.0.0.1', port, ssl: false, user, enabled: true, secret: { key: 'mailIn.pass', action: 'set', value: pass } } as never),
     { port: pop.port, user: FAKE_SMTP_USER, pass: POP3_PASS },
   );
   expect((await page.evaluate(() => window.radar.collectMailNow!())).lastCount).toBe(1);

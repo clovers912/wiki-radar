@@ -327,3 +327,9 @@
 .ctx-tasks:hover {
   color: var(--text);
 }
+
+/* 상태 줄: VOC 칸이 없으면(공개판) 변경·판단·반영을 같은 너비로 — sidebar.css 는 첫 칸(VOC)만 넓게 잡는다 */
+.sb-status--changes:not(.sb-status--voc) {
+  grid-template-columns: none;
+  grid-auto-columns: minmax(0, 1fr);
+}
