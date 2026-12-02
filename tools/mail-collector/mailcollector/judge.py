@@ -18,6 +18,7 @@ from .state import replace_with_retry, save_state
 
 TODO_REL = '_private/mgmt/내 할 일.md'
 SECTION_PREFIX = '## 메일 회신 대기'
+DONE_FOLDER = '회신완료'
 MINE_NAME = 'mine.json'
 MINE_DAYS = 45
 RULES_REL = Path('_mail-ingest') / 'reply-rules.tsv'
@@ -112,6 +113,7 @@ class MailMeta:
     in_reply_to: str = ''
     references: list = field(default_factory=list)
     folder: str = ''
+    imap_folder: str = ''
     ingested: str = ''
 
 
@@ -203,7 +205,7 @@ def read_meta(path: Path, vault: Path) -> MailMeta | None:
         from_name=frm[:m.start()].strip() if m else '', from_addr=_addr(frm),
         to=[_addr(x) for x in lst('to')], cc=[_addr(x) for x in lst('cc')], date=s('date'),
         message_id=s('message_id'), mail_key=s('mail_key'), in_reply_to=s('in_reply_to'),
-        references=lst('references'), folder=s('folder'), ingested=s('ingested'))
+        references=lst('references'), folder=s('folder'), imap_folder=s('imap_folder'), ingested=s('ingested'))
 
 
 def _is_mine(m: MailMeta, own: str) -> bool:
@@ -350,15 +352,23 @@ def run_judge(*, vault: Path, data_dir: Path, own: str, today: date, dry_run: bo
         if _is_mine(m, own) and not _FORWARD_RE.match(m.subject):
             replied.update(x for x in [m.in_reply_to, *m.references] if x)
 
-    if req_on:
-        items = _mine_items(vault, metas, own=own, rules=rules, replied=replied, done_keys=done_keys, today=today)
-        result.mine_on = True
-        result.requested = sum(1 for i in items if i['kind'] == 'request')
-        result.briefed = len(items) - result.requested
-    else:
-        items = []
-    if not dry_run:
-        _write_mine(data_dir / MINE_NAME, items, now or datetime.now())
+    # 회신완료 폴더의 메일: 이번에 받은 것 + 지난 실행이 남긴 것 + 파일이 그 폴더에서 받은 것(mine.json 은 매번 다시 만든다)
+    done_all = set(done_keys) | set(state.get('done') or []) | {
+        m.mail_key for m in metas if m.mail_key and m.imap_folder.rsplit('/', 1)[-1].strip() == DONE_FOLDER}
+    done_all &= {m.mail_key for m in metas if m.mail_key}
+    try:
+        if req_on:
+            items = _mine_items(vault, metas, own=own, rules=rules, replied=replied, done_keys=done_all, today=today)
+            result.mine_on = True
+            result.requested = sum(1 for i in items if i['kind'] == 'request')
+            result.briefed = len(items) - result.requested
+        else:
+            items = []
+        if not dry_run:
+            _write_mine(data_dir / MINE_NAME, items, now or datetime.now())
+    except (OSError, ValueError) as err:  # 이 갈래가 실패해도 회신 대기 갈래는 계속한다 — 종류만 남기고 내용은 남기지 않는다
+        result.failed = True
+        result.warnings.append(f'{MINE_NAME} 를 쓰지 못했습니다({type(err).__name__}) — 회신 대기 갈래는 계속합니다')
 
     todo_path = vault / TODO_REL
     for attempt in range(WRITE_TRIES):
@@ -453,7 +463,7 @@ def run_judge(*, vault: Path, data_dir: Path, own: str, today: date, dry_run: bo
         result.warnings.append('할 일 파일이 계속 바뀌어 쓰지 못했습니다(다음 실행이 다시 시도)')
         return result
 
-    save_state(state_path, {'since': since, 'judged': sorted(judged | newly_judged)})
+    save_state(state_path, {'since': since, 'judged': sorted(judged | newly_judged), 'done': sorted(done_all)})
     return result
 
 

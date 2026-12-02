@@ -5,11 +5,12 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 # 인용·전달이 시작되는 곳 — 그 아래는 이 메일을 보낸 사람이 쓴 글이 아니다
-_CUT_RE = re.compile(r'^[ \t>]*(?:-{2,}\s*(?:Original Message|원본 메시지|Forwarded message)|-{5,}|_{5,}|'
+_CUT_RE = re.compile(r'^[ \t>]*(?:-{2,}\s*(?:Original Message|원본 메시지|Forwarded message)|'
+                     r'(?:-{5,}|_{5,})[ \t]*\n(?:[^\n]*\n){0,3}?[ \t>]*(?:From|Sent|Date|보낸\s*사람|발신|날짜)[ \t]*:|'
                      r'From\s*:|보낸\s*사람\s*:|발신\s*:|On .+ wrote:|.+님이 작성:|\[원본 메일\])', re.M | re.I)
 # 전달 머리글 — 한 줄에 몰려 있기도 하고(To : … Subject :) 줄마다 있기도 하다
 _HEAD_INLINE_RE = re.compile(r'\b(?:to|cc)\s*:.{0,300}?(?:subject|제목)\s*:', re.I)
-_HEAD_LINE_RE = re.compile(r'^.*(?:\b(?:to|cc|from|subject|sent|date)\s*:|받는\s*사람\s*:|참조\s*:|보낸\s*사람\s*:|제목\s*:).*$',
+_HEAD_LINE_RE = re.compile(r'^[ \t>]*(?:(?:to|cc|from|subject|sent|date)[ \t]*:|받는\s*사람\s*:|참조\s*:|보낸\s*사람\s*:|제목\s*:).*$',
                            re.M | re.I)
 
 ASK_RE = re.compile(r'요청|부탁|회신\s*바|제출|작성\s*바|확인\s*바|공유\s*바|검토\s*바|주시기\s*바|주세요|해\s*주시')
@@ -45,6 +46,7 @@ def own_text(doc: str) -> str:
     j = body.find('\n## 첨부\n')
     if j >= 0:
         body = body[:j]
+    body = re.sub(r'[ \t]{2,}', ' ', body)   # 긴 공백 줄은 아래 정규식을 느리게 한다
     m = _CUT_RE.search(body)
     if m:
         body = body[:m.start()]
@@ -52,8 +54,19 @@ def own_text(doc: str) -> str:
     return _HEAD_LINE_RE.sub('', body)
 
 
-def _year(mo: int, sent: date) -> int:
-    return sent.year + (1 if mo < sent.month - 6 else 0)
+def _date_of(mo: int, d: int, sent: date, allow_past: bool) -> date:
+    """allow_past 면 메일 날짜에 가장 가까운 해(「12/28 마감 · 8일 지남」이 1월 메일에서 지난해로), 아니면 앞으로만"""
+    if not allow_past:
+        return date(sent.year + (1 if mo < sent.month - 6 else 0), mo, d)
+    cands = []
+    for y in (sent.year - 1, sent.year, sent.year + 1):
+        try:
+            cands.append(date(y, mo, d))
+        except ValueError:
+            pass
+    if not cands:
+        raise ValueError('no such date')
+    return min(cands, key=lambda c: abs((c - sent).days))
 
 
 def due_of(text: str, sent: date, *, allow_past: bool = False, dayed: bool = False) -> tuple[date | None, str]:
@@ -63,7 +76,7 @@ def due_of(text: str, sent: date, *, allow_past: bool = False, dayed: bool = Fal
         for m in rx.finditer(text):
             mo, d = int(m.group(1)), int(m.group(2))
             try:
-                dd = date(_year(mo, sent), mo, d)
+                dd = _date_of(mo, d, sent, allow_past)
             except ValueError:
                 continue
             if allow_past or dd >= sent:

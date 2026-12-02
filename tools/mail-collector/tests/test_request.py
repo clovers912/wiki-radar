@@ -111,5 +111,37 @@ class BriefTest(unittest.TestCase):
         self.assertEqual(brief_items('KG에듀원 윤영욱입니다. 확인 요청 드립니다.', SENT, ME), [])
 
 
+class FixRoundTest(unittest.TestCase):
+    def test_past_due_picks_nearest_year(self):
+        d, _ = due_of('12/28 마감 · 8일 지남', date(2027, 1, 5), allow_past=True)
+        self.assertEqual(d, date(2026, 12, 28))
+        d, _ = due_of('1/3 마감', date(2026, 12, 28), allow_past=True)
+        self.assertEqual(d, date(2027, 1, 3))
+
+    def test_plain_rule_keeps_text(self):
+        t = own_text('## 본문\n안녕\n-----\n윤영욱 대리 12/18까지 회신 요청\n')
+        self.assertIn('윤영욱 대리 12/18까지', t)
+
+    def test_rule_before_header_is_cut(self):
+        t = own_text('## 본문\n안녕\n-----\nFrom: 김\n윤영욱 옛 내용\n')
+        self.assertIn('안녕', t)
+        self.assertNotIn('옛 내용', t)
+        t = own_text('## 본문\n안녕\n_____\n\n보낸 사람: 김\n옛 내용\n')
+        self.assertNotIn('옛 내용', t)
+
+    def test_long_whitespace_is_fast(self):
+        import time
+        body = '## 본문\n' + '\t' * 20000 + '윤영욱 12/18까지 회신 요청' + '\t' * 20000 + '\n'
+        t0 = time.perf_counter()
+        txt = own_text(body)
+        self.assertEqual(request_due(txt, '', SENT, ME), date(2026, 12, 18))
+        self.assertLess(time.perf_counter() - t0, 0.5)
+
+    def test_mid_line_date_word_is_not_header(self):
+        t = own_text('## 본문\nDue date: 12/18 윤영욱 회신 요청\n보낸 사람: x\n')
+        self.assertIn('Due date: 12/18', t)
+        self.assertNotIn('보낸 사람', t)
+
+
 if __name__ == '__main__':
     unittest.main()

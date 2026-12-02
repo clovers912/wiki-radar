@@ -531,6 +531,35 @@ class RequestBranchTest(_JudgeBase):
         self.assertNotIn('text', it)
         self.assertNotIn('비밀내용', (self.data / MINE).read_text(encoding='utf-8'))
 
+    def test_done_folder_replied_persists(self):
+        self.todo()
+        rel = self.mail('안내', frm='p@kggroup.co.kr', to=TEAM, body='윤영욱 대리 검토 부탁드립니다.')
+        key = read_meta(self.vault / rel, self.vault).mail_key
+        self.go(done_keys=frozenset({key}))
+        self.assertTrue(self.items('request')[0]['replied'])
+        self.go()   # 이번엔 done_keys 없이(--judge-only)
+        self.assertTrue(self.items('request')[0]['replied'])
+
+    def test_done_folder_from_vault_meta(self):
+        self.todo()
+        rel = self.mail('안내', frm='p@kggroup.co.kr', to=TEAM, body='윤영욱 대리 검토 부탁드립니다.')
+        p = self.vault / rel
+        p.write_text(p.read_text(encoding='utf-8').replace('imap_folder: "INBOX"', 'imap_folder: "회신완료"'),
+                     encoding='utf-8', newline='\n')
+        self.go()
+        self.assertTrue(self.items('request')[0]['replied'])
+
+    def test_mine_write_failure_does_not_stop_reply_branch(self):
+        self.todo()
+        self.mail('견적 요청', mid='<a@x>')
+        self.data.mkdir()
+        (self.data / MINE).mkdir()   # 파일 자리에 폴더 — 교체 실패
+        r = self.go()
+        self.assertTrue(r.failed)
+        self.assertTrue(any('mine.json' in w for w in r.warnings))
+        self.assertEqual(r.added, 1)
+        self.assertEqual(len(self.section()), 1)
+
 
 if __name__ == '__main__':
     unittest.main()
