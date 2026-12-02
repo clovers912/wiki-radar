@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Radar 코지 디자인 킷 (시안)</title>
+<style>
+  :root {
+    /* 바탕 */
+    --bg: #f7f1e6;          /* 크림 */
+    --surface: #fffaf2;     /* 카드 */
+    --surface-2: #f1e8da;   /* 눌린 칸·입력 */
+    --line: #e6dac8;
+    /* 글 */
+    --ink: #3f3530;         /* 본문 */
+    --ink-2: #6e6058;       /* 보조 */
+    --ink-3: #8f8177;       /* 흐린(완료·날짜 밖) — 본문엔 쓰지 않음 */
+    /* 파스텔 */
+    --mint: #cfe8dc;   --mint-ink: #2f6b56;    /* 업무 · 클로버 */
+    --peach: #f8d9c8;  --peach-ink: #9a4a2c;   /* 개인 */
+    --butter: #f6e6b4; --butter-ink: #7a5d12;  /* 오늘 · 강조 */
+    --lav: #e2dcf0;    --lav-ink: #574a86;     /* 스터디 */
+    --sky: #d6e6f2;    --sky-ink: #2f5878;     /* 뉴스 · 메일 */
+    --rose: #f3cfcf;   --rose-ink: #9b2f35;    /* 경고 · 휴일 */
+    --clover: #7cc19b; --clover-deep: #4f9a73;
+    /* 모양 */
+    --r-lg: 20px; --r-md: 14px; --r-sm: 10px;
+    --shadow: 0 2px 0 rgba(120, 90, 60, .06), 0 8px 20px rgba(120, 90, 60, .08);
+    --font: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 var(--font); }
+  .page { max-width: 1240px; margin: 0 auto; padding: 32px 28px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -.3px; }
+  h2 { font-size: 17px; margin: 40px 0 14px; display: flex; align-items: center; gap: 8px; }
+  h2 small { font-weight: 400; color: var(--ink-2); font-size: 13px; }
+  .lead { color: var(--ink-2); margin: 0 0 8px; }
+  .grid { display: grid; gap: 14px; }
+  .card { background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 18px 20px; }
+  .muted { color: var(--ink-2); }
+  .tiny { font-size: 12px; color: var(--ink-2); }
+
+  /* 색 견본 */
+  .swatches { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .sw { border-radius: var(--r-md); overflow: hidden; box-shadow: var(--shadow); background: var(--surface); }
+  .sw .chip { height: 64px; display: flex; align-items: flex-end; padding: 8px 10px; font-weight: 600; }
+  .sw .meta { padding: 8px 10px; font-size: 12px; color: var(--ink-2); }
+  .ratio { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: 11px; font-weight: 700; margin-left: 4px; }
+  .ratio.ok { background: var(--mint); color: var(--mint-ink); }
+  .ratio.bad { background: var(--rose); color: var(--rose-ink); }
+
+  /* 글자 */
+  .type div { margin: 6px 0; }
+
+  /* 버튼 */
+  .btn { font: inherit; border: 0; border-radius: 99px; padding: 8px 16px; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--clover-deep); color: #fff; box-shadow: 0 3px 0 #3d7c5c; }
+  .btn-soft { background: var(--mint); color: var(--mint-ink); }
+  .btn-ghost { background: transparent; color: var(--ink-2); border: 1.5px solid var(--line); }
+  .btn-peach { background: var(--peach); color: var(--peach-ink); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  /* 아이콘 */
+  .icons { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .ic { text-align: center; padding: 14px 8px; }
+  .ic svg { width: 30px; height: 30px; }
+  .ic .tiny { margin-top: 6px; }
+  .i { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* 미리보기: 앱 */
+  .app { display: grid; grid-template-columns: 210px minmax(0, 1fr); background: var(--bg); border-radius: 26px; box-shadow: var(--shadow); overflow: hidden; border: 1px solid var(--line); }
+  .nav { background: var(--mint); padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
+  .brand b { font-size: 16px; }
+  .nav a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); color: var(--mint-ink); text-decoration: none; font-weight: 600; }
+  .nav a svg { width: 19px; height: 19px; }
+  .nav a.on { background: var(--surface); box-shadow: var(--shadow); color: var(--ink); }
+  .nav a .cnt { margin-left: auto; font-size: 12px; background: var(--surface); color: var(--mint-ink); border-radius: 99px; padding: 0 8px; }
+  .nav a.on .cnt { background: var(--butter); color: var(--butter-ink); }
+  .main { padding: 18px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto auto; }
+
+  .hello { grid-column: 1 / -1; background: linear-gradient(100deg, var(--peach), var(--butter)); border-radius: var(--r-lg); padding: 16px 20px; display: flex; align-items: center; gap: 14px; box-shadow: var(--shadow); }
+  .hello h3 { margin: 0; font-size: 22px; }
+  .hello .date { color: var(--peach-ink); font-weight: 600; font-size: 13px; }
+  .news { margin-left: auto; background: rgba(255, 250, 242, .75); border-radius: 99px; padding: 7px 14px; display: flex; gap: 8px; align-items: center; max-width: 52%; min-width: 0; font-size: 13px; }
+  .news .tag { background: var(--sky); color: var(--sky-ink); border-radius: 99px; padding: 1px 8px; font-weight: 700; font-size: 12px; flex: none; }
+  .news span.t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .news .src { color: var(--ink-2); flex: none; }
+
+  .cal { padding: 14px 16px 16px; }
+  .cal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .cal-head h4 { margin: 0; font-size: 18px; }
+  .cal-head .legend { margin-left: auto; display: flex; gap: 12px; font-size: 12px; color: var(--ink-2); }
+  .tg { font: inherit; font-size: 12px; font-weight: 600; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 99px; padding: 3px 11px; cursor: pointer; }
+  .tg.on { background: var(--surface-2); border-color: transparent; }
+  .tg:not(.on) { color: var(--ink-3); }
+  .tg:not(.on) .dot { background: transparent !important; outline: 1.5px solid var(--ink-3); outline-offset: -1.5px; }
+  .month.hide-w .ev.w, .month.hide-p .ev.p { display: none; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; vertical-align: 0; }
+  .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+  .wd { font-size: 12px; color: var(--ink-2); text-align: center; padding-bottom: 2px; }
+  .wd.sun { color: var(--rose-ink); }
+  .d { background: var(--surface-2); border-radius: var(--r-sm); min-height: 66px; padding: 5px 6px; font-size: 12px; position: relative; }
+  .d .n { font-weight: 700; }
+  .d.out { opacity: .45; }
+  .d.sun .n, .d.hol .n { color: var(--rose-ink); }
+  .d.today { background: var(--butter); outline: 2px solid #e8c766; }
+  .d.selweek { background: #eaf3ec; }
+  .ev { margin-top: 3px; border-radius: 6px; padding: 1px 5px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev.w { background: var(--mint); color: var(--mint-ink); }
+  .ev.p { background: var(--peach); color: var(--peach-ink); }
+  .plus { position: absolute; right: 5px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--clover-deep); color: #fff; font-size: 13px; line-height: 18px; text-align: center; }
+
+  .side { grid-row: 2 / span 2; grid-column: 2; display: grid; gap: 14px; align-content: start; }
+  .todo h4, .mine h4, .study h4, .chart h4 { margin: 0 0 8px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .todo .range { font-weight: 400; color: var(--ink-2); font-size: 12px; }
+  .carry { background: var(--butter); color: var(--butter-ink); border-radius: var(--r-sm); padding: 7px 10px; font-size: 12.5px; display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; }
+  .carry button { margin-left: auto; font: inherit; font-size: 12px; border: 0; background: var(--surface); color: var(--butter-ink); border-radius: 99px; padding: 2px 10px; font-weight: 700; }
+  .ck { display: flex; align-items: center; gap: 9px; padding: 6px 2px; }
+  .box { width: 18px; height: 18px; border-radius: 6px; border: 2px solid var(--clover); flex: none; display: grid; place-items: center; }
+  .ck.done .box { background: var(--clover); }
+  .ck.done span { color: var(--ink-3); text-decoration: line-through; }
+  .add { margin-top: 6px; background: var(--surface-2); border-radius: var(--r-sm); padding: 8px 10px; color: var(--ink-2); font-size: 13px; }
+  .mine .item { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 13px; }
+  .pill { border-radius: 99px; padding: 0 8px; font-size: 12px; font-weight: 700; flex: none; }
+
+  .bottom { grid-column: 1; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; }
+  .study { background: var(--lav); }
+  .study .wk { font-size: 12px; color: var(--lav-ink); font-weight: 700; }
+  .study .tt { font-weight: 700; margin: 2px 0 6px; }
+  .study ul { margin: 0; padding-left: 18px; font-size: 13px; }
+  .dots { display: flex; gap: 5px; margin-top: 10px; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: #c9bfe3; }
+  .dots i.on { width: 18px; border-radius: 99px; background: var(--lav-ink); }
+  .bars { display: flex; align-items: flex-end; gap: 14px; height: 110px; padding: 6px 4px 0; }
+  .bar { flex: 1; display: flex; flex-direction: column-reverse; align-items: stretch; gap: 2px; position: relative; }
+  .bar i { display: block; border-radius: 8px; }
+  .bar .w { background: var(--mint); }
+  .bar .p { background: var(--peach); }
+  .bar b { position: absolute; top: -18px; width: 100%; text-align: center; font-size: 12px; color: var(--ink-2); }
+  .axis { display: flex; gap: 14px; padding: 4px 4px 0; }
+  .axis span { flex: 1; text-align: center; font-size: 12px; color: var(--ink-2); }
+
+  /* 사이드바 미리보기 */
+  .sbar { width: 280px; background: var(--bg); border-radius: 22px; box-shadow: var(--shadow); border: 1px solid var(--line); padding: 14px; }
+  .sbar .head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .sbar .bucket { background: var(--surface); border-radius: var(--r-md); padding: 10px 12px; margin-bottom: 8px; }
+  .sbar .bucket h5 { margin: 0 0 4px; font-size: 12px; color: var(--ink-2); }
+  .notes { margin-top: 30px; }
+  .notes li { margin: 4px 0; }
+
+  /* ── 리뷰 반영 (2026-12-02) ── */
+  /* 업무/개인은 색 + 모양으로 구분한다 (DESIGN §9: 색만으로 의미 전달 금지) — 업무 ■ 둥근 네모, 개인 ● 동그라미 */
+  .dot.w { background: var(--clover-deep); border-radius: 2px; }
+  .dot.p { background: #c8693c; border-radius: 50%; }
+  .ev::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 4px 1px 0; vertical-align: middle; }
+  .ev.w::before { background: var(--mint-ink); border-radius: 1px; }
+  .ev.p::before { background: var(--peach-ink); border-radius: 50%; }
+  /* 그래프 막대: 배경 대비 3:1 테두리 + 개인은 빗금 */
+  .bar .w { border: 1.5px solid var(--mint-ink); }
+  .bar .p { border: 1.5px solid var(--peach-ink); background-image: repeating-linear-gradient(45deg, transparent 0 4px, rgba(154, 74, 44, .22) 4px 6px); }
+  .clegend { display: flex; gap: 12px; align-items: center; margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+  .clegend .tiny { margin-left: auto; }
+  /* 누르는 곳은 보이는 크기와 별개로 44px (DESIGN §9) */
+  .btn, .tg, .carry button { position: relative; }
+  .btn::after, .tg::after, .carry button::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+  .carry button { cursor: pointer; }
+  /* 키보드 초점 */
+  .btn:focus-visible, .tg:focus-visible, .carry button:focus-visible, .nav a:focus-visible { outline: 2.5px solid var(--clover-deep); outline-offset: 2px; }
+  .tg, .btn { transition: background-color .15s ease-out, color .15s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .tg, .btn { transition: none; } }
+  .axis span, .clegend span { white-space: nowrap; }
+  /* 창이 좁으면(1200px 미만) 오른쪽 열을 달력 아래로 내린다 — 달력 칸이 50px 아래로 줄면 일정 글자가 안 보인다 */
+  @media (max-width: 1199px) {
+    .main { grid-template-columns: minmax(0, 1fr); }
+    .side { grid-row: auto; grid-column: 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+  /* ── 리뷰 2차 (2026-12-02) ── */
+  /* 일정 칩은 두 줄까지 — 한 줄 말줄임이면 1280px 창에서 「뉴스레…」만 보인다 */
+  .ev { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+  /* 누르는 것은 모두 44px: 메뉴, 할 일 줄, 할 일 추가, 날짜 「+」, 뉴스 띠 */
+  .nav a { min-height: 44px; box-sizing: border-box; }
+  .todo .ck { min-height: 44px; box-sizing: border-box; cursor: pointer; }
+  .add { min-height: 44px; box-sizing: border-box; display: flex; align-items: center; cursor: text; }
+  .plus, .news { cursor: pointer; }
+  .plus::after { content: ''; position: absolute; inset: -9px; }
+  .news { min-height: 40px; box-sizing: border-box; }
+  .bar { cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="row" style="gap:14px">
+    <svg width="46" height="46" viewBox="-40 -40 80 80" aria-hidden="true"><use href="#clover-badge"/></svg>
+    <div>
+      <h1>Radar 코지 디자인 킷 <small class="muted" style="font-size:14px;font-weight:400">시안 v1 · 2026-12-02</small></h1>
+      <p class="lead">적용 전에 확인하는 견본입니다. 여기서 정한 값이 앱의 색·모양 정본이 됩니다. 고칠 곳을 말씀해 주세요.</p>
+    </div>
+  </div>
+
+  <!-- ───────────── 1. 대시보드 미리보기 ───────────── -->
+  <h2>1. 대시보드 미리보기 <small>풀스크린 첫 화면 — 데이터는 예시</small></h2>
+  <div class="app">
+    <nav class="nav">
+      <div class="brand">
+        <svg width="34" height="34" viewBox="-40 -40 80 80" aria-hidden="true"><use href="#clover-badge"/></svg>
+        <div><b>Radar</b><div class="tiny" style="color:var(--mint-ink)">12월 2일 수요일</div></div>
+      </div>
+      <a class="on" href="#"><svg viewBox="0 0 24 24"><use href="#i-home"/></svg>대시보드</a>
+      <a href="#"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg>할 일<span class="cnt">33</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><use href="#i-mail"/></svg>메일<span class="cnt">58</span></a>
+      <a href="#"><svg viewBox="0 0 24 24"><use href="#i-click"/></svg>업무딸깍</a>
+      <div style="flex:1"></div>
+      <a href="#"><svg viewBox="0 0 24 24"><use href="#i-gear"/></svg>설정</a>
+    </nav>
+
+    <div class="main">
+      <div class="hello">
+        <svg width="40" height="40" viewBox="-40 -40 80 80" aria-hidden="true"><use href="#clover"/></svg>
+        <div>
+          <h3>굿모닝! 영욱~</h3>
+          <div class="date">12월 2일 수요일 · 이번 주 할 일 3개 남았어요</div>
+        </div>
+        <div class="news">
+          <span class="tag">HRD</span>
+          <span class="t">기업 10곳 중 7곳 “생성형 AI 직무교육 내년 확대”</span>
+          <span class="src">· 한국경제 · 2시간 전</span>
+          <svg width="14" height="14" viewBox="0 0 24 24"><use href="#i-arrow"/></svg>
+        </div>
+      </div>
+
+      <div class="card cal">
+        <div class="cal-head">
+          <h4>2026년 12월</h4>
+          <button class="btn btn-ghost" style="padding:4px 10px">‹</button>
+          <button class="btn btn-soft" style="padding:4px 12px">오늘</button>
+          <button class="btn btn-ghost" style="padding:4px 10px">›</button>
+          <div class="legend">
+            <button class="tg on" aria-pressed="true" data-k="w" title="업무 일정 켜기/끄기"><i class="dot w"></i>업무</button>
+            <button class="tg on" aria-pressed="true" data-k="p" title="개인 일정 켜기/끄기"><i class="dot p"></i>개인</button>
+          </div>
+        </div>
+        <div class="month" id="month"></div>
+      </div>
+
+      <div class="side">
+        <div class="card todo">
+          <h4><svg width="18" height="18" viewBox="0 0 24 24"><use href="#i-check"/></svg>12월 1주차 <span class="range">11/30 ~ 12/6</span></h4>
+          <div class="carry">지난주 못 끝낸 것 2개 <button>고르기</button></div>
+          <div class="ck"><i class="box"></i><span>뉴스레터 12월호 원고 확정</span></div>
+          <div class="ck"><i class="box"></i><span>법정필수 촬영 장소 섭외</span></div>
+          <div class="ck"><i class="box"></i><span>KGPICK 1월 컨셉 3안</span></div>
+          <div class="ck done"><i class="box"><svg width="12" height="12" viewBox="0 0 24 24"><path class="i" style="stroke:#fff;stroke-width:3" d="M5 12l5 5 9-10"/></svg></i><span>과정리스트 Ver.1.0 배포</span></div>
+          <div class="add">+ 할 일 추가</div>
+        </div>
+        <div class="card mine">
+          <h4><svg width="18" height="18" viewBox="0 0 24 24"><use href="#i-mail"/></svg>메일 현황</h4>
+          <div class="item"><span class="pill" style="background:var(--butter);color:var(--butter-ink)">내 몫</span><span>12월 촬영 일정 회신 요청 · 12/4까지</span></div>
+          <div class="item"><span class="pill" style="background:var(--sky);color:var(--sky-ink)">회신 대기</span><span>KGEDU 1월 개강 과정 확인</span></div>
+        </div>
+      </div>
+
+      <div class="bottom">
+        <div class="card study">
+          <h4 style="color:var(--lav-ink)"><svg width="18" height="18" viewBox="0 0 24 24"><use href="#i-book"/></svg>스터디 브리핑</h4>
+          <div class="wk">2026-W49 · 11/30</div>
+          <div class="tt">주간 트렌드·AI 논문 브리핑</div>
+          <ul><li>이번 주 해볼 것: 사내 AI 교육 수요 조사 문항 초안</li><li>생성형 AI 지원과 수행 책임의 경계 — 1편 읽기</li><li>Zotero 등록 7편 정리</li></ul>
+          <div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="card chart">
+          <h4><svg width="18" height="18" viewBox="0 0 24 24"><use href="#i-chart"/></svg>이번 달 일정</h4>
+          <div class="bars" id="bars"></div>
+          <div class="axis"><span>1주</span><span>2주</span><span>3주</span><span>4주</span><span>5주</span></div>
+          <div class="clegend"><span><i class="dot w"></i>업무</span><span><i class="dot p"></i>개인</span><span class="tiny">켜 둔 쪽만 셉니다</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────── 2. 사이드바 · 업무딸깍 ───────────── -->
+  <h2>2. 사이드바 · 업무딸깍 <small>작업 중 옆에 떠 있는 창 / 툴 카드</small></h2>
+  <div class="row" style="align-items:flex-start;gap:24px">
+    <div class="sbar">
+      <div class="head"><svg width="24" height="24" viewBox="-40 -40 80 80"><use href="#clover-badge"/></svg><b>Radar</b><span class="tiny" style="margin-left:auto">12/2 (수)</span></div>
+      <div class="bucket"><h5>다가오는 일정</h5>
+        <div class="ck" style="padding:2px 0"><i class="dot w"></i><span>12/4 (목) 뉴스레터 배포</span></div>
+        <div class="ck" style="padding:2px 0"><i class="dot p"></i><span>12/6 (토) 친구 결혼식</span></div>
+      </div>
+      <div class="bucket"><h5>오늘 마감</h5><div style="font-size:13px">과정리스트 심사결과 반영</div></div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(2,240px)">
+      <div class="card"><div class="row"><span style="background:var(--sky);color:var(--sky-ink);border-radius:12px;padding:8px;display:inline-flex"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-board"/></svg></span><b>관리업무 상황판</b></div>
+        <p class="tiny">00_AILAB\웹실행.bat</p><button class="btn btn-primary"><svg width="14" height="14" viewBox="0 0 24 24"><use href="#i-play"/></svg>실행</button></div>
+      <div class="card"><div class="row"><span style="background:var(--butter);color:var(--butter-ink);border-radius:12px;padding:8px;display:inline-flex"><svg width="22" height="22" viewBox="0 0 24 24"><use href="#i-scan"/></svg></span><b>점검 실행</b></div>
+        <p class="tiny">00_AILAB\점검실행.bat</p><button class="btn btn-primary"><svg width="14" height="14" viewBox="0 0 24 24"><use href="#i-play"/></svg>실행</button></div>
+    </div>
+  </div>
+
+  <!-- ───────────── 3. 색 ───────────── -->
+  <h2>3. 색 토큰 <small>글자 대비는 자동 계산 — 본문은 4.5 이상이어야 통과</small></h2>
+  <div class="grid swatches" id="swatches"></div>
+
+  <!-- ───────────── 4. 글자 · 버튼 ───────────── -->
+  <h2>4. 글자 · 버튼</h2>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="card type">
+      <div style="font-size:22px;font-weight:800">굿모닝! 영욱~ <span class="tiny">22 / 800 인사</span></div>
+      <div style="font-size:18px;font-weight:700">2026년 12월 <span class="tiny">18 / 700 화면 제목</span></div>
+      <div style="font-size:15px;font-weight:700">12월 1주차 <span class="tiny">15 / 700 카드 제목</span></div>
+      <div style="font-size:14px">뉴스레터 12월호 원고 확정 <span class="tiny">14 / 400 본문</span></div>
+      <div class="tiny">12월 2일 수요일 · 2시간 전 <span>12 보조</span></div>
+      <p class="tiny" style="margin-top:12px">글꼴: <b>Pretendard 확정 (2026-12-02 소유자)</b> — 앱에 내장한다(OFL, 실행 중 웹에서 받지 않음). 이 킷은 글꼴 파일 없이 열려 지금은 맑은 고딕으로 보일 수 있습니다.</p>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:12px"><button class="btn btn-primary">가져오기</button><button class="btn btn-soft">오늘</button><button class="btn btn-peach">달력에 올리기</button><button class="btn btn-ghost">이번 주엔 안 함</button></div>
+      <div class="ck"><i class="box"></i><span>안 한 일</span></div>
+      <div class="ck done"><i class="box"><svg width="12" height="12" viewBox="0 0 24 24"><path class="i" style="stroke:#fff;stroke-width:3" d="M5 12l5 5 9-10"/></svg></i><span>끝낸 일 (흐리게 · 줄 긋기)</span></div>
+      <div class="add">+ 할 일 추가</div>
+    </div>
+  </div>
+
+  <!-- ───────────── 5. 아이콘 ───────────── -->
+  <h2>5. 아이콘 <small>상징은 클로버, 나머지는 둥근 선 아이콘 (이모지 없음)</small></h2>
+  <div class="grid icons">
+    <div class="card ic"><svg viewBox="-40 -40 80 80"><use href="#clover-badge"/></svg><div class="tiny">앱 아이콘</div></div>
+    <div class="card ic"><svg viewBox="-40 -40 80 80"><use href="#clover"/></svg><div class="tiny">클로버</div></div>
+    <div class="card ic" style="color:var(--mint-ink)"><svg viewBox="0 0 24 24"><use href="#i-home"/></svg><div class="tiny">대시보드</div></div>
+    <div class="card ic" style="color:var(--mint-ink)"><svg viewBox="0 0 24 24"><use href="#i-check"/></svg><div class="tiny">할 일</div></div>
+    <div class="card ic" style="color:var(--sky-ink)"><svg viewBox="0 0 24 24"><use href="#i-mail"/></svg><div class="tiny">메일</div></div>
+    <div class="card ic" style="color:var(--butter-ink)"><svg viewBox="0 0 24 24"><use href="#i-click"/></svg><div class="tiny">업무딸깍</div></div>
+    <div class="card ic" style="color:var(--lav-ink)"><svg viewBox="0 0 24 24"><use href="#i-book"/></svg><div class="tiny">스터디</div></div>
+    <div class="card ic" style="color:var(--peach-ink)"><svg viewBox="0 0 24 24"><use href="#i-chart"/></svg><div class="tiny">그래프</div></div>
+    <div class="card ic" style="color:var(--sky-ink)"><svg viewBox="0 0 24 24"><use href="#i-news"/></svg><div class="tiny">뉴스</div></div>
+    <div class="card ic" style="color:var(--ink-2)"><svg viewBox="0 0 24 24"><use href="#i-gear"/></svg><div class="tiny">설정</div></div>
+  </div>
+
+  <ul class="notes tiny">
+    <li>보여 주신 시안의 분위기(크림 바탕·파스텔·둥근 카드)만 가져왔고, 시안 속 인물 그림은 쓰지 않았습니다.</li>
+    <li>업무 = 민트(클로버 초록), 개인 = 피치, 오늘 = 버터 노랑, 스터디 = 라벤더, 뉴스·메일 = 하늘.</li>
+    <li>모든 값은 앱의 <code>tokens.css</code> 로 옮겨지며, 바깥 리소스(글꼴·이미지)는 쓰지 않습니다.</li>
+  </ul>
+</div>
+
+<!-- ───────────── 아이콘 정의 ───────────── -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <path id="leaf" d="M0 0 C -15 -7 -21 -21 -11 -28 C -5 -32 0 -28 0 -23 C 0 -28 5 -32 11 -28 C 21 -21 15 -7 0 0 Z"/>
+    <g id="clover">
+      <path d="M2 4 C 6 14 10 22 18 30" fill="none" stroke="#4f9a73" stroke-width="4.5" stroke-linecap="round"/>
+      <use href="#leaf" fill="#7cc19b" transform="rotate(0)"/>
+      <use href="#leaf" fill="#86c9a4" transform="rotate(90)"/>
+      <use href="#leaf" fill="#7cc19b" transform="rotate(180)"/>
+      <use href="#leaf" fill="#86c9a4" transform="rotate(270)"/>
+      <circle r="3.2" fill="#4f9a73"/>
+    </g>
+    <g id="clover-badge">
+      <rect x="-38" y="-38" width="76" height="76" rx="20" fill="#fffaf2" stroke="#e6dac8" stroke-width="2"/>
+      <g transform="scale(.82) translate(-2,-2)"><use href="#clover"/></g>
+    </g>
+    <g id="i-home" class="i"><path d="M4 11l8-7 8 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></g>
+    <g id="i-check" class="i"><rect x="4" y="4" width="16" height="16" rx="5"/><path d="M8 12l3 3 5-6"/></g>
+    <g id="i-mail" class="i"><rect x="3.5" y="5.5" width="17" height="13" rx="4"/><path d="M5 8l7 5 7-5"/></g>
+    <g id="i-click" class="i"><path d="M9 9l10 4-4 1.5-1.5 4z"/><path d="M5 5l1.5 1.5M9 3.5v2M3.5 9h2M5 13l1.5-1.5"/></g>
+    <g id="i-book" class="i"><path d="M4 6c3-1.5 5.5-1.5 8 0v13c-2.5-1.5-5-1.5-8 0z"/><path d="M20 6c-3-1.5-5.5-1.5-8 0v13c2.5-1.5 5-1.5 8 0z"/></g>
+    <g id="i-chart" class="i"><path d="M5 19V11M10 19V6M15 19v-9M20 19v-5"/></g>
+    <g id="i-news" class="i"><rect x="4" y="5" width="14" height="14" rx="3"/><path d="M18 9h2v8a2 2 0 0 1-2 2M7.5 9h7M7.5 12.5h7M7.5 16h4"/></g>
+    <g id="i-gear" class="i"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></g>
+    <g id="i-arrow" class="i"><path d="M9 6l6 6-6 6"/></g>
+    <g id="i-play" class="i"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></g>
+    <g id="i-board" class="i"><rect x="3.5" y="4.5" width="17" height="12" rx="3"/><path d="M8 20h8M12 16.5V20M7 12l3-3 2.5 2.5L17 8"/></g>
+    <g id="i-scan" class="i"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 12l3 3 5-6"/></g>
+  </defs>
+</svg>
+
+<script>
+  // 달력 견본(2026-12): 월요일 시작, 오늘 2일, 선택한 주 = 1주차
+  const month = document.getElementById('month');
+  ['월','화','수','목','금','토','일'].forEach((w, i) => month.insertAdjacentHTML('beforeend', `<div class="wd${i === 6 ? ' sun' : ''}">${w}</div>`));
+  const ev = { 4: [['w','뉴스레터 배포']], 6: [['p','친구 결혼식']], 10: [['w','법정필수 촬영']], 11: [['w','KGPICK 2차 마감'],['p','치과']], 18: [['w','과정리스트 Ver.1.1']], 19: [['p','연차']], 24: [['w','연말 마감 주간']], 26: [['p','전체 회식']], 31: [['w','종무']] };
+  const cells = [[30,'out'],...Array.from({length:31},(_, i) => [i + 1, '']),[1,'out'],[2,'out'],[3,'out']];
+  cells.forEach(([n, o], idx) => {
+    const col = idx % 7, cls = ['d'];
+    if (o) cls.push('out');
+    if (col === 6) cls.push('sun');
+    if (!o && n === 25) cls.push('hol');
+    if (!o && n === 2) cls.push('today');
+    if (idx < 7 && !(!o && n === 2)) cls.push('selweek');
+    const evs = (!o && ev[n]) ? ev[n].map(([k, t]) => `<div class="ev ${k}">${t}</div>`).join('') : '';
+    const plus = (!o && n === 9) ? '<span class="plus">+</span>' : '';
+    const label = (!o && n === 25) ? ' <span style="font-weight:400;color:var(--rose-ink)">성탄절</span>' : '';
+    month.insertAdjacentHTML('beforeend', `<div class="${cls.join(' ')}"><span class="n">${n}</span>${label}${plus}${evs}</div>`);
+  });
+
+  // 일정 밀도(업무/개인) — 켜 둔 쪽만 센다
+  const data = [[1,1],[2,1],[1,1],[1,1],[1,0]];
+  const show = { w: true, p: true };
+  const max = 4, bars = document.getElementById('bars');
+  function drawBars() {
+    bars.innerHTML = '';
+    data.forEach(([w0, p0]) => {
+      const w = show.w ? w0 : 0, p = show.p ? p0 : 0;
+      bars.insertAdjacentHTML('beforeend',
+        `<div class="bar" style="height:${Math.max(2, (w + p) / max * 100)}%"><b>${w + p}</b>${w ? `<i class="w" style="flex:${w}"></i>` : ""}${p ? `<i class="p" style="flex:${p}"></i>` : ""}</div>`);
+    });
+  }
+  drawBars();
+  // 업무/개인 켜고 끄기
+  document.querySelectorAll('.tg').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.k;
+    show[k] = !show[k];
+    b.classList.toggle('on', show[k]);
+    b.setAttribute('aria-pressed', String(show[k]));
+    month.classList.toggle('hide-' + k, !show[k]);
+    drawBars();
+  }));
+
+  // 색 견본 + 대비 계산
+  const css = getComputedStyle(document.documentElement);
+  const v = (n) => css.getPropertyValue(n).trim();
+  function lum(hex) { const c = hex.replace('#',''); const rgb = [0,2,4].map(i => parseInt(c.substr(i,2),16)/255).map(x => x <= .03928 ? x/12.92 : ((x+.055)/1.055)**2.4); return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]; }
+  function ratio(a, b) { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); }
+  const pairs = [
+    ['바탕 · 본문', '--bg', '--ink', 4.5], ['카드 · 본문', '--surface', '--ink', 4.5], ['카드 · 보조', '--surface', '--ink-2', 4.5], ['카드 · 흐린(완료)', '--surface', '--ink-3', 3],
+    ['업무 민트', '--mint', '--mint-ink', 4.5], ['개인 피치', '--peach', '--peach-ink', 4.5], ['오늘 버터', '--butter', '--butter-ink', 4.5],
+    ['스터디 라벤더', '--lav', '--lav-ink', 4.5], ['뉴스·메일 하늘', '--sky', '--sky-ink', 4.5], ['경고 로즈', '--rose', '--rose-ink', 4.5],
+  ];
+  const box = document.getElementById('swatches');
+  pairs.forEach(([name, bg, fg, need]) => {
+    const r = ratio(v(bg), v(fg));
+    box.insertAdjacentHTML('beforeend', `<div class="sw"><div class="chip" style="background:var(${bg});color:var(${fg})">${name}</div><div class="meta">${v(bg)} / ${v(fg)}<span class="ratio ${r >= need ? 'ok' : 'bad'}">${r.toFixed(1)}:1</span>${need < 4.5 ? ' <span>(보조용 3 이상)</span>' : ''}</div></div>`);
+  });
+</script>
+</body>
+</html>
