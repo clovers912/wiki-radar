@@ -5,6 +5,7 @@ import { useDashboardPiece } from '../../../hooks/useDashboardPiece';
 import { getRadar } from '../../../api';
 import { errorText } from '../../../lib/snapshot';
 import { cls } from '../../../lib/cls';
+import { weekOf } from '../../../../shared/weekly';
 
 const ROTATE_MS = 6_000;
 
@@ -39,7 +40,8 @@ export function StudyCard(): ReactElement {
           onClick={() => getRadar()?.openStudy?.(cur.file).catch((err: unknown) => study.setError(errorText(err)))}
         >
           <span className="wk">
-            {cur.week} · {md(cur.monday)}
+            {/* 「W49」 대신 주간 할 일과 같은 「12월 1주차」(그 주 목요일의 달 기준) — 소유자 요청 2026-12-02 */}
+            {weekOf(cur.monday).label} · {md(weekOf(cur.monday).monday)}~{md(weekOf(cur.monday).sunday)}
           </span>
           <span className="tt">{cur.title}</span>
           {cur.todo.length > 0 && (
@@ -61,7 +63,7 @@ export function StudyCard(): ReactElement {
               key={it.file}
               type="button"
               className={cls('dot-btn', i === idx % items.length && 'on')}
-              aria-label={`${it.week} 브리핑`}
+              aria-label={`${weekOf(it.monday).label} 브리핑`}
               aria-pressed={i === idx % items.length}
               onClick={() => setIdx(i)}
             >
