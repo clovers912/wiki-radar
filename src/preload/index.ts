@@ -585,6 +585,7 @@ const api: RadarAPI = {
   getMine: () => invoke<MineItem[]>(IPC.getMine),
   dismissMine: (key: string) => invoke<MineItem[]>(IPC.dismissMine, key),
   getMineStale: () => invoke<boolean>(IPC.getMineStale),
+  addToCalendar: (title: string, date: string) => invoke<void>(IPC.addToCalendar, title, date),
   // 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge: () => invoke<KnowledgeSummary>(IPC.getKnowledge),
   onKnowledge,

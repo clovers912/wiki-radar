@@ -105,12 +105,13 @@ import {
   type WritebackResult,
 } from './wiki/writeback';
 import { VOC_LINE_FIELD_BROKEN } from '../shared/voc';
-import { requireReplyDraftEnabled } from '../shared/fork';
+import { CALENDAR_ENABLED, requireReplyDraftEnabled } from '../shared/fork';
 import type { NewQueueItem, QueueStore } from './queue';
 import { isReflectRunning, runReflect, stopActiveReflect, type ReflectHistory } from './reflect';
 import type { KnowledgeService } from './knowledge';
-import { CALENDAR_KINDS, MAX_RANGE_DAYS, type CalendarKind, type CalendarRange, type CalendarView } from '../shared/calendar';
+import { CALENDAR_KINDS, MAX_RANGE_DAYS, googleAddUrl, type CalendarKind, type CalendarRange, type CalendarView } from '../shared/calendar';
 import { checkCalendarUrl, type CalendarService } from './calendar/service';
+import { checkAddInput } from './calendar/add';
 import { checkDismissKey, type MineService } from './mine/service';
 import type { MineItem } from '../shared/calendar';
 import type { ContextService } from './context';
@@ -1212,6 +1213,14 @@ export function registerIpc(deps: IpcDeps): void {
         if (problem) throw new Error(problem);
       }
       return calendar.setUrl(kind as CalendarKind, url as string | null);
+    });
+  }
+
+  if (CALENDAR_ENABLED) {
+    handle(IPC.addToCalendar, async (_event, title, date): Promise<void> => {
+      const ok = checkAddInput(title, date);
+      if (!ok) throw new Error('잘못된 요청입니다: 달력에 올릴 제목·날짜');
+      await openExternal(googleAddUrl(ok), 'external');
     });
   }
 

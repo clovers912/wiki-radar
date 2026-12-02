@@ -1,6 +1,7 @@
 // 달력 오른쪽 열 「메일 현황」(설계 §5.6): 내 몫(요청 · 브리핑)과 회신 대기만. 본문은 펼치지 않는다(브리핑 원문 한 줄만).
 import type { ReactElement } from 'react';
 import type { MineItem, MineKind } from '../../../../shared/calendar';
+import { CALENDAR_ENABLED } from '../../../../shared/fork';
 import type { MineHook } from '../../../hooks/useMine';
 
 const KIND_LABEL: Record<MineKind, string> = { request: '요청', brief: '브리핑', reply: '회신 대기' };
@@ -39,6 +40,16 @@ function Row({ item, onOpenMail, onDismiss }: { item: MineItem; onOpenMail: (k: 
         <span className="mine-text" data-testid="mine-text">
           {item.text}
         </span>
+      )}
+      {CALENDAR_ENABLED && item.due && (
+        <button
+          type="button"
+          className="btn btn--secondary mine-add"
+          data-testid="mine-add-calendar"
+          onClick={() => void window.radar.addToCalendar(item.subject, item.due as string).catch(() => undefined)}
+        >
+          달력에 올리기
+        </button>
       )}
       {canDismiss && (
         <button type="button" className="btn btn--secondary mine-ack" data-testid="mine-ack" onClick={() => onDismiss(item.key)}>

@@ -2002,6 +2002,8 @@ export interface RadarAPI {
   dismissMine(key: string): Promise<MineItem[]>;
   /** mine.json 생성이 24시간을 넘었는가 */
   getMineStale(): Promise<boolean>;
+  /** 제목 · 날짜만 구글 캘린더 입력 화면으로 연다(저장은 소유자가 거기서) */
+  addToCalendar(title: string, date: string): Promise<void>;
 
   // ---- 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge(): Promise<KnowledgeSummary>;

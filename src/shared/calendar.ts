@@ -71,3 +71,17 @@ export const MINE_OVERDUE_KEEP_DAYS = 7;
 /** mine.json 생성이 이보다 오래되면 「메일 판단이 안 돌았다」 */
 export const MINE_STALE_HOURS = 24;
 export const MINE_DISMISS_KEY_MAX = 300;
+
+// ---- 달력에 올리기(설계 §5.4) — 구글이 여는 입력 화면 주소. 제목 · 날짜만 싣는다(본문·details 없음) ----
+export const ADD_TITLE_MAX = 200;
+
+/** 종일 일정 입력 화면 주소. date 는 검사를 마친 YYYY-MM-DD */
+export function googleAddUrl(o: { title: string; date: string }): string {
+  const title = o.title.replace(/[\r\n]+/g, ' ').trim().slice(0, ADD_TITLE_MAX);
+  const [y, m, d] = o.date.split('-').map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  const ymd8 = (dt: Date): string =>
+    `${String(dt.getUTCFullYear()).padStart(4, '0')}${String(dt.getUTCMonth() + 1).padStart(2, '0')}${String(dt.getUTCDate()).padStart(2, '0')}`;
+  const start = o.date.replace(/-/g, '');
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${start}/${ymd8(next)}`;
+}

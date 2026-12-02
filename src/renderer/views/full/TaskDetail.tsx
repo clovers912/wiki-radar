@@ -7,6 +7,7 @@
 // ref 는 스크롤 영역(상세 본문)에 붙는다(항목이 바뀌면 맨 위로 올리고, 초점을 돌려놓을 요소를 찾는 데 쓴다).
 import type { ReactElement, ReactNode, Ref } from 'react';
 import type { Task } from '../../../shared/types';
+import { CALENDAR_ENABLED } from '../../../shared/fork';
 import { Icon, IconExternal, IconMemo } from '../../components/Icons';
 import { EmptyState } from '../../components/StateMessage';
 import { cls } from '../../lib/cls';
@@ -161,6 +162,16 @@ export function TaskDetail({ task, today, onOpenFile, form, teamForm, onOpenTeam
             {canCreateVoc(task) && <VocCreatePanel key={`voc-create:${task.id}`} task={task} />}
 
             <div className="detail-actions">
+              {CALENDAR_ENABLED && task.due && (
+                <button
+                  type="button"
+                  className="btn btn--secondary"
+                  data-testid="btn-add-calendar"
+                  onClick={() => void window.radar.addToCalendar(title, task.due as string).catch(() => undefined)}
+                >
+                  달력에 올리기
+                </button>
+              )}
               {file ? (
                 <button type="button" className="btn btn--secondary" onClick={() => onOpenFile(file)}>
                   <IconExternal size={16} />

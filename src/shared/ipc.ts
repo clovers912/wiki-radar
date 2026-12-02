@@ -223,6 +223,7 @@ export const IPC = {
   getMine: 'radar:getMine',
   dismissMine: 'radar:dismissMine',
   getMineStale: 'radar:getMineStale',
+  addToCalendar: 'radar:addToCalendar',
   // 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge: 'radar:getKnowledge',
   knowledge: 'radar:knowledge', // main → renderer 이벤트
