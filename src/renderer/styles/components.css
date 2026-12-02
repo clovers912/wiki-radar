@@ -1,6 +1,16 @@
 /* 두 모드가 함께 쓰는 조각: 머리글, 주간 트랙, 구간 머리, 할 일 줄, 칩, 버튼, 상태 문구 */
 
 /* ── 머리글 ── */
+/* 이름 왼쪽 세잎클로버 표지(킷 #clover-badge) */
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-row .clover-mark { flex: none; }
+
 .brand {
   display: flex;
   flex-direction: column;
@@ -111,9 +121,10 @@
 
 .track-holiday {
   max-width: 100%;
-  padding: 0 2px;
+  padding: 0 1px;
   overflow: hidden;
-  font-size: var(--fs-11);
+  font-size: 11px;
+  letter-spacing: -0.03em;
   line-height: 1.2;
   color: var(--text-2);
   text-overflow: ellipsis;

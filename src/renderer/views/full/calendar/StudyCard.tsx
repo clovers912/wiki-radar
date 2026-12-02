@@ -55,7 +55,7 @@ export function StudyCard(): ReactElement {
       )}
       {study.error && <p className="dash-problem">{study.error}</p>}
       {items.length > 1 && (
-        <div className="dots" role="group" aria-label="브리핑 고르기">
+        <div className="study-dots" role="group" aria-label="브리핑 고르기">
           {items.map((it, i) => (
             <button
               key={it.file}

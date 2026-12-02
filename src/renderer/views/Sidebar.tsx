@@ -3,6 +3,7 @@
 // (판단은 만들 때). Ctrl+K 는 풀스크린 검색을 연다(3a단계 §8-5). VOC 는 팀 합계만 — 담당자별 내역은 늘 떠 있는 창에 보이지 않는다(2.6단계 명세 §3-2).
 // 상태 줄 위에 메일 블록(2.10단계 §9): 회신 필요·미확인 수 + 최대 3줄(제목까지만 — 본문·주소는 보이지 않는다).
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { CloverMark } from './full/calendar/CloverMark';
 import { FEATURES } from '../../shared/edition';
 import type { Bucket, Snapshot, Task, VocBoard } from '../../shared/types';
 import {
@@ -421,11 +422,14 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
   return (
     <div className="sidebar" data-testid="sidebar">
       <header className="sb-head">
-        <div className="brand">
-          <span className="brand-name" title={`버전 ${__APP_VERSION__}`}>
-            클로버
-          </span>
-          <span className="brand-date">{formatLongDate(today)}</span>
+        <div className="brand-row" data-testid="brand">
+          <CloverMark size={28} badge />
+          <div className="brand">
+            <span className="brand-name" title={`버전 ${__APP_VERSION__}`}>
+              클로버
+            </span>
+            <span className="brand-date">{formatLongDate(today)}</span>
+          </div>
         </div>
         <div className="sb-actions">
           <button

@@ -10,6 +10,7 @@
 // 위키(3a단계): 「들어오는 것」과 「남기기」 사이 「위키」 묶음 [검색] [변경](안 읽은 변경 수). 질의·출처·탭·고른 문서도 여기서 든다.
 // 풀스크린 어디서나 Ctrl+K → 검색 화면 + 검색 칸 초점(IME 조합 중·대화상자 안은 무시).
 // 달력(포크 — CALENDAR_ENABLED): 내비 맨 위 [달력]이 풀스크린의 첫 화면. 꺼져 있으면 지금 화면 그대로.
+import { CloverMark } from './full/calendar/CloverMark';
 import {
   useCallback,
   useEffect,
@@ -209,9 +210,12 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
   const updated = snapshot ? formatClock(snapshot.generatedAt) : '';
   return (
     <nav className="fv-nav" aria-label="보기">
-      <div className="brand brand--nav">
-        <span className="brand-name">클로버</span>
-        <span className="brand-date">{formatLongDate(today)}</span>
+      <div className="brand-row brand-row--nav" data-testid="brand">
+        <CloverMark size={34} badge />
+        <div className="brand brand--nav">
+          <span className="brand-name">클로버</span>
+          <span className="brand-date">{formatLongDate(today)}</span>
+        </div>
       </div>
       <ul className="nav-list">
         {CALENDAR_ENABLED && (
