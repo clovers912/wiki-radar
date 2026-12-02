@@ -134,7 +134,7 @@ def _account(ddir: Path, args, interactive: bool) -> tuple[str, str]:
     return user, credential.unprotect(cred.read_bytes()).decode('utf-8')
 
 
-_REASON = {'sent': '내 메일', 'skip-from': '자동 발신', 'skip': '제외 낱말', 'replied': '이미 답장', 'not-addressed': '단체 메일', 'none': '해당 없음', 'exists': '이미 줄 있음', 'same-thread': '같은 스레드', 'no-mail-field': '경로 못 넣음', 'done-folder': '회신완료 폴더'}
+_REASON = {'sent': '내 메일', 'skip-from': '자동 발신', 'skip': '제외 낱말', 'replied': '이미 답장', 'not-addressed': '단체 메일', 'none': '해당 없음', 'exists': '이미 줄 있음', 'same-thread': '같은 스레드', 'no-mail-field': '경로 못 넣음', 'done-folder': '회신완료 폴더', 'brief': '브리핑 메일'}
 
 
 def _judge(vault: Path, ddir: Path, user: str, today: date, dry_run: bool, done_keys) -> tuple[int, str]:

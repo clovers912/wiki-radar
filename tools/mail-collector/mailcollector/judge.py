@@ -1,6 +1,8 @@
 """회신 대기 적재(명세 §10). 볼트에 쌓인 메일 파일의 frontmatter 만 읽어 회신이 필요한 메일을 고르고,
 `내 할 일.md` 의 「메일 회신 대기」 절에 할 일 줄로 붙이고, 답장했거나 `회신완료` 폴더로 옮긴 메일의 줄을 닫는다.
-서버·외부 서비스에는 아무것도 보내지 않는다. 메일 본문은 읽지 않는다. 화면·로그에는 개수만 남긴다."""
+규칙 파일에 내 이름(`me`)이 있으면 단체 메일 중 본문에서 내게 요청한 것과 브리핑 메일(`brief`)의 내 몫을
+데이터 폴더의 `mine.json` 으로 쓴다(§10.8 — 이때만 본문을 이 PC 안에서 읽고, 할 일 파일에는 쓰지 않는다).
+서버·외부 서비스에는 아무것도 보내지 않는다. 화면·로그에는 개수만 남긴다."""
 import json
 import os
 import re
@@ -11,10 +13,13 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .render import defang
+from .request import ASK_RE, brief_items, mentions, own_text, request_due
 from .state import replace_with_retry, save_state
 
 TODO_REL = '_private/mgmt/내 할 일.md'
 SECTION_PREFIX = '## 메일 회신 대기'
+MINE_NAME = 'mine.json'
+MINE_DAYS = 45
 RULES_REL = Path('_mail-ingest') / 'reply-rules.tsv'
 BACKUP_ROOT = '_todo-sync/backup'
 STATE_NAME = 'judge.json'
@@ -22,10 +27,12 @@ FIRST_DAYS = 7
 WRITE_TRIES = 3
 SUBJECT_LIMIT = 60
 SENDER_LIMIT = 20
+BRIEF_LIMIT = 120
 SENT_BUCKET = '_보낸메일'
 
 SEED_RULES = """# 메일 수집기 — 회신 대기 판단 규칙(명세 §10.2). 한 줄에 「종류<TAB>낱말」. 대소문자 무시 부분 일치.
 # need = 제목에 있으면 회신 대기 후보 · skip = 제목에 있으면 건너뜀 · skip-from = 보낸 사람 주소에 있으면 건너뜀
+# me = 본문에서 찾을 내 이름(없으면 「메일 요청」 갈래는 꺼짐) · brief = 제목에 있으면 그 메일의 내 몫만 브리핑(§10.8)
 need\t요청
 need\t문의
 need\t회신
@@ -87,6 +94,8 @@ class ReplyRules:
     need: list = field(default_factory=list)
     skip: list = field(default_factory=list)
     skip_from: list = field(default_factory=list)
+    me: list = field(default_factory=list)
+    brief: list = field(default_factory=list)  # 원래 대소문자(줄 머리에 그대로 쓴다)
 
 
 @dataclass
@@ -110,25 +119,28 @@ class MailMeta:
 class JudgeResult:
     added: int = 0
     closed: int = 0
+    requested: int = 0
+    briefed: int = 0
+    mine_on: bool = False
     reasons: Counter = field(default_factory=Counter)
     warnings: list = field(default_factory=list)
     failed: bool = False
 
     def summary(self) -> str:
         return (f'회신 대기 +{self.added}(대기 {self.reasons["need-added"]} · 애매 {self.reasons["maybe-added"]}) '
-                f'닫음 {self.closed}')
+                f'닫음 {self.closed}' + (f' · 요청 {self.requested} · 브리핑 {self.briefed}' if self.mine_on else ''))
 
 
 def parse_reply_rules(text: str) -> ReplyRules:
     r = ReplyRules()
-    target = {'need': r.need, 'skip': r.skip, 'skip-from': r.skip_from}
+    target = {'need': r.need, 'skip': r.skip, 'skip-from': r.skip_from, 'me': r.me, 'brief': r.brief}
     for line in text.splitlines():
         if not line.strip() or line.lstrip().startswith('#'):
             continue
         kind, _, word = line.partition('\t')
-        word = word.strip().casefold()
-        if kind.strip() in target and word:
-            target[kind.strip()].append(word)
+        kind, word = kind.strip(), word.strip()
+        if kind in target and word:
+            target[kind].append(word if kind in ('me', 'brief') else word.casefold())
     return r
 
 
@@ -198,14 +210,21 @@ def _is_mine(m: MailMeta, own: str) -> bool:
     return m.folder == SENT_BUCKET or (bool(own) and m.from_addr == own)
 
 
+def brief_word(m: MailMeta, rules: ReplyRules) -> str:
+    subject = m.subject.casefold()
+    return next((w for w in rules.brief if w.casefold() in subject), '')
+
+
 def decide(m: MailMeta, *, own: str, rules: ReplyRules, replied) -> str:
-    """need · maybe 또는 건너뛴 사유(sent · skip-from · skip · replied · not-addressed · none)"""
+    """need · maybe · brief 또는 건너뛴 사유(sent · skip-from · skip · replied · not-addressed · none)"""
     own = own.strip().casefold()
     subject = m.subject.casefold()
     if _is_mine(m, own):
         return 'sent'
     if any(w in m.from_addr for w in rules.skip_from):
         return 'skip-from'
+    if brief_word(m, rules):  # 브리핑 메일은 회신 대기로 올리지 않는다 — 내 몫은 「메일 요청」 절(§10.8)
+        return 'brief'
     if any(w in subject for w in rules.skip):
         return 'skip'
     if m.message_id and m.message_id in replied:
@@ -248,6 +267,13 @@ def todo_line(m: MailMeta, pri: int) -> tuple[str, bool]:
     return ' '.join(parts), has_mail
 
 
+def _read_doc(vault: Path, m: MailMeta) -> str:
+    try:
+        return (vault / m.rel).read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return ''
+
+
 def close_line(line: str, today: str) -> str:
     """앱의 「완료」와 같은 모양: 체크 + 관리필드(done·wip·owner) 지우고 done 만"""
     out = re.sub(r'^- \[[ xX]\]', '- [x]', line, count=1)
@@ -279,9 +305,9 @@ def _load_state(path: Path) -> dict:
     return {}
 
 
-def _section_bounds(lines: list[str]) -> tuple[int, int] | None:
+def _section_bounds(lines: list[str], prefix: str = SECTION_PREFIX) -> tuple[int, int] | None:
     """(절 제목 줄, 절 끝 다음 줄) — 끝은 다음 1·2단계 제목 또는 파일 끝"""
-    start = next((i for i, l in enumerate(lines) if l.rstrip().startswith(SECTION_PREFIX)), None)
+    start = next((i for i, l in enumerate(lines) if l.rstrip().startswith(prefix)), None)
     if start is None:
         return None
     end = next((i for i in range(start + 1, len(lines)) if re.match(r'^#{1,2} ', lines[i])), len(lines))
@@ -315,7 +341,7 @@ def run_judge(*, vault: Path, data_dir: Path, own: str, today: date, dry_run: bo
     since = state.get('since') or (today - timedelta(days=FIRST_DAYS)).isoformat()
     judged = set(state.get('judged') or [])
     rules = _load_rules(vault, dry_run)
-
+    req_on = bool(rules.me)
     metas = [m for m in (read_meta(p, vault) for p in sorted((vault / 'raw' / 'mail').rglob('*.md'))) if m]
     by_rel = {m.rel: m for m in metas}
     replied = set()
@@ -323,6 +349,16 @@ def run_judge(*, vault: Path, data_dir: Path, own: str, today: date, dry_run: bo
         # 전달(FW·전달)은 답장이 아니다 — 많은 메일 프로그램이 전달에도 In-Reply-To·References 를 단다
         if _is_mine(m, own) and not _FORWARD_RE.match(m.subject):
             replied.update(x for x in [m.in_reply_to, *m.references] if x)
+
+    if req_on:
+        items = _mine_items(vault, metas, own=own, rules=rules, replied=replied, done_keys=done_keys, today=today)
+        result.mine_on = True
+        result.requested = sum(1 for i in items if i['kind'] == 'request')
+        result.briefed = len(items) - result.requested
+    else:
+        items = []
+    if not dry_run:
+        _write_mine(data_dir / MINE_NAME, items, now or datetime.now())
 
     todo_path = vault / TODO_REL
     for attempt in range(WRITE_TRIES):
@@ -400,8 +436,10 @@ def run_judge(*, vault: Path, data_dir: Path, own: str, today: date, dry_run: bo
         if not new_lines and not closed:
             break
 
-        last = max(i for i in range(start, end) if lines[i].strip() or i == start)
-        lines[last + 1:last + 1] = [l for _, l in new_lines]
+        block = [l for _, l in new_lines]
+        if block:
+            last = max(i for i in range(start, end) if lines[i].strip() or i == start)
+            lines[last + 1:last + 1] = block
         out = nl.join(lines) + (nl if ends else '')
         payload = (b'\xef\xbb\xbf' if bom else b'') + out.encode('utf-8')
         stamp = (now or datetime.now()).strftime('%Y%m%dT%H%M%S')
@@ -417,6 +455,77 @@ def run_judge(*, vault: Path, data_dir: Path, own: str, today: date, dry_run: bo
 
     save_state(state_path, {'since': since, 'judged': sorted(judged | newly_judged)})
     return result
+
+
+def _plain(text: str, limit: int) -> str:
+    t = _CONTROL_RE.sub('', re.sub(r'\s+', ' ', text or '')).strip()
+    return t if len(t) <= limit else t[:limit].rstrip() + '…'
+
+
+def _mine_items(vault: Path, metas: list, *, own: str, rules: ReplyRules, replied: set, done_keys,
+                today: date) -> list[dict]:
+    """§10.8 — 최근 45일 메일에서 내게 온 요청과 브리핑 항목. 요청은 본문을 옮기지 않고, 브리핑만 원문 줄(120자)을 싣는다"""
+    floor = (today - timedelta(days=MINE_DAYS)).isoformat()
+    out: dict[str, tuple] = {}  # 키 → (정렬 키, 항목) — 같은 브리핑 키는 가장 최근 메일 하나
+    for m in metas:
+        sent_s = (m.date or m.ingested)[:10]
+        if sent_s < floor:
+            continue
+        verdict = decide(m, own=own, rules=rules, replied=frozenset())  # 답장한 요청도 남기고 replied 로 표시한다
+        if verdict not in ('brief', 'not-addressed', 'none'):
+            continue
+        try:
+            sent = date.fromisoformat(sent_s)
+        except ValueError:
+            sent = today
+        text = own_text(_read_doc(vault, m))
+        base = {'mail': m.rel, 'subject': _plain(m.subject, SUBJECT_LIMIT) or '(제목 없음)',
+                'from': _plain(m.from_name or m.from_addr.split('@', 1)[0], SENDER_LIMIT) or '(보낸이 없음)',
+                'date': sent_s}
+        order = (sent_s, m.rel)
+        if verdict == 'brief':
+            word = brief_word(m, rules)
+            for it in brief_items(text, sent, rules.me):
+                key = f'brief:{it.key}'
+                if key in out and out[key][0] >= order:
+                    continue
+                item = {'key': key, 'kind': 'brief', 'word': _plain(word, SENDER_LIMIT), **base,
+                        'due': it.due.isoformat() if it.due else None,
+                        'text': _plain(it.text, BRIEF_LIMIT), 'replied': False}
+                if item['due'] is None:
+                    del item['due']
+                out[key] = (order, item)
+            continue
+        if not (mentions(text, rules.me) and ASK_RE.search(text)):
+            continue
+        key = f'req:{m.mail_key or m.rel}'
+        due = request_due(text, m.subject, sent, rules.me)
+        item = {'key': key, 'kind': 'request', **base, 'replied':
+                bool((m.message_id and m.message_id in replied) or (m.mail_key and m.mail_key in done_keys))}
+        if due:
+            item['due'] = due.isoformat()
+        out[key] = (order, item)
+    return [it for _, it in sorted(out.values(), key=lambda t: (t[0], t[1]['key']))]
+
+
+def _write_mine(path: Path, items: list[dict], now: datetime) -> None:
+    """mine.json 을 통째로 다시 쓴다(임시 파일 → 교체). 앱이 읽는 파일이라 반쯤 쓴 상태가 보이면 안 된다"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps({'version': 1, 'generated': now.replace(microsecond=0).isoformat(), 'items': items},
+                         ensure_ascii=False, indent=2)
+    fd, tmp = tempfile.mkstemp(prefix='.' + path.name + '.', suffix='.tmp', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(payload + '\n')
+            f.flush()
+            os.fsync(f.fileno())
+        replace_with_retry(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def _write(path: Path, vault: Path, payload: bytes, *, original: bytes, stat, stamp: str, before_replace) -> None:

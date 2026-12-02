@@ -21,7 +21,8 @@ BASE_TODO = ('---\ntype: note\n---\n\n# 내 할 일\n\n- [ ] 첫 항목 자리 #
 RULES = parse_reply_rules(judge.SEED_RULES)
 
 
-def raw_mail(mid, subject, *, frm='kim@darakwon.co.kr', to=(OWN,), cc=(), when=None, in_reply_to=None, refs=()):
+def raw_mail(mid, subject, *, frm='kim@darakwon.co.kr', to=(OWN,), cc=(), when=None, in_reply_to=None, refs=(),
+             body='body'):
     when = when or datetime(2026, 10, 19, 9, 30, tzinfo=KST)
     lines = [f'Message-ID: {mid}', f'From: 김담당 <{frm}>', f'To: {", ".join(to)}', f'Subject: {subject}',
              f'Date: {when.strftime("%a, %d %b %Y %H:%M:%S %z")}', 'Content-Type: text/plain; charset=utf-8']
@@ -31,7 +32,7 @@ def raw_mail(mid, subject, *, frm='kim@darakwon.co.kr', to=(OWN,), cc=(), when=N
         lines.append(f'In-Reply-To: {in_reply_to}')
     if refs:
         lines.append(f'References: {" ".join(refs)}')
-    return ('\r\n'.join(lines) + '\r\n\r\nbody\r\n').encode('utf-8')
+    return ('\r\n'.join(lines) + '\r\n\r\n' + body.replace('\n', '\r\n') + '\r\n').encode('utf-8')
 
 
 class _JudgeBase(unittest.TestCase):
@@ -397,6 +398,138 @@ class RunJudgeTest(_JudgeBase):
         r = self.go()
         self.assertIsInstance(r.reasons, Counter)
         self.assertNotIn('비밀제목', repr(r.reasons) + repr(r.warnings) + r.summary())
+
+
+TEAM = ('team@kggroup.co.kr',)
+MINE = 'mine.json'
+
+
+class RequestBranchTest(_JudgeBase):
+    """§10.8 — 단체 메일 본문의 내게 온 요청 · 브리핑 메일의 내 몫 → 데이터 폴더 mine.json"""
+
+    def setUp(self):
+        super().setUp()
+        p = self.vault / '_mail-ingest' / 'reply-rules.tsv'
+        p.parent.mkdir(parents=True)
+        p.write_text(judge.SEED_RULES + 'me\t윤영욱\nbrief\tKGESA\nskip\t오전 확인\n', encoding='utf-8')
+
+    def mine(self) -> dict:
+        return json.loads((self.data / MINE).read_text(encoding='utf-8'))
+
+    def items(self, kind=None) -> list:
+        return [i for i in self.mine()['items'] if kind in (None, i['kind'])]
+
+    def test_request_goes_to_mine_json_not_todo(self):
+        p = self.todo()
+        before = p.read_bytes()
+        rel = self.mail('[콘텐츠개발팀] 중점추진과제 작성', frm='kgp@kggroup.co.kr', to=TEAM,
+                        body='안녕하세요.\n\n법정필수(7행)는 윤영욱 대리 담당입니다. 12/18까지 회신 바랍니다.',
+                        when=datetime(2026, 10, 19, 9, 30, tzinfo=KST))
+        self.mail('[콘텐츠개발팀] 회의록 공유', frm='kgp@kggroup.co.kr', to=TEAM, body='회의록 공유드립니다.')
+        self.mail('[콘텐츠개발팀] 일정', frm='kgp@kggroup.co.kr', to=TEAM, body='윤영욱 대리 휴가입니다.')
+        r = self.go()
+        self.assertEqual((r.added, r.requested, r.briefed), (0, 1, 0))
+        data = self.mine()
+        self.assertEqual(data['version'], 1)
+        (it,) = data['items']
+        self.assertEqual((it['kind'], it['due'], it['mail'], it['replied']), ('request', '2026-12-18', rel, False))
+        self.assertEqual(it['date'], '2026-10-19')
+        self.assertTrue(it['key'].startswith('req:'))
+        self.assertEqual(p.read_bytes(), before)
+
+    def test_name_only_in_quote_or_header_is_not_a_request(self):
+        self.todo()
+        self.mail('RE: 포팅 협조 요청', frm='c@kggroup.co.kr', to=TEAM,
+                  body='확인했습니다.\n\n-----Original Message-----\nFrom: 윤영욱\n윤영욱 대리에게 요청')
+        self.mail('FW: 안내', frm='c@kggroup.co.kr', to=TEAM, body='공유 요청드립니다.\nCc : 김가, 윤영욱\n')
+        self.mail('안내', frm='c@kggroup.co.kr', to=TEAM, body='KG에듀원 윤영욱입니다. 확인 요청드립니다.')
+        self.assertEqual(self.go().requested, 0)
+        self.assertEqual(self.mine()['items'], [])
+
+    def test_brief_latest_mail_wins(self):
+        self.todo()
+        body = ('윤영욱 대리님, 좋은 아침입니다.\n\n- [DF-075] 목차별 검수 : 학습시간 산정\n'
+                '(10/27 마감 · 2일 지남 · 주 담당 윤영욱(우리))\n- 차주부터 회귀검수는 윤영욱 대리 1인 수행\n')
+        self.mail('[KGESA] 10/19(월) 오전 확인', frm='kgp@kggroup.co.kr', body=body,
+                  when=datetime(2026, 10, 19, 8, 0, tzinfo=KST))
+        late = self.mail('[KGESA] 10/20(화) 오전 확인', frm='kgp@kggroup.co.kr', body=body.replace('2일', '3일'),
+                         when=datetime(2026, 10, 20, 8, 0, tzinfo=KST))
+        r = self.go()
+        self.assertEqual((r.added, r.requested, r.briefed), (0, 0, 2))
+        br = self.items('brief')
+        self.assertEqual(len(br), 2)
+        df = next(i for i in br if 'DF-075' in i['key'])
+        self.assertEqual((df['date'], df['mail'], df['word'], df['due'], df['replied']),
+                         ('2026-10-20', late, 'KGESA', '2026-10-27', False))
+        self.assertTrue(df['key'].startswith('brief:'))
+        self.assertLessEqual(len(df['text']), 121)
+
+    def test_skip_word_does_not_hide_brief(self):
+        self.todo()
+        self.mail('[콘텐츠개발팀] 10/20(화) 오전 확인', frm='kgp@kggroup.co.kr', to=TEAM,
+                  body='■ 함께 담당 — 윤영욱 - VOC 요청 (10/23 마감)')
+        self.mail('[KGESA] 10/20(화) 오전 확인', frm='kgp@kggroup.co.kr', to=TEAM,
+                  body='회귀검수 요청: 윤영욱 대리 (10/23 마감)')
+        r = self.go()
+        self.assertEqual((r.requested, r.briefed), (0, 1))
+
+    def test_replied_request_flagged(self):
+        self.todo()
+        self.mail('자료 안내', frm='p@kggroup.co.kr', to=TEAM, mid='<q1@x>', body='윤영욱 대리 검토 부탁드립니다.')
+        self.mail('[KGESA] 데일리', frm='p@kggroup.co.kr', to=TEAM, mid='<b1@x>',
+                  body='DF-081 회귀 결과 입력 (10/23 마감 · 윤영욱 대리 공동)')
+        self.go()
+        self.assertFalse(self.items('request')[0]['replied'])
+        self.mail('RE: 안내', sent=True, in_reply_to='<q1@x>', refs=('<q1@x>',))
+        self.mail('RE: 데일리', sent=True, in_reply_to='<b1@x>', refs=('<b1@x>',))
+        self.go(today=TODAY + timedelta(days=1))
+        self.assertTrue(self.items('request')[0]['replied'])
+        self.assertFalse(self.items('brief')[0]['replied'])   # 브리핑은 늘 false
+
+    def test_older_than_45_days_ignored(self):
+        self.todo()
+        self.mail('옛 안내', frm='p@kggroup.co.kr', to=TEAM, body='윤영욱 대리 검토 부탁드립니다.',
+                  when=datetime.combine(TODAY - timedelta(days=46), datetime.min.time(), tzinfo=KST))
+        self.mail('새 안내', frm='p@kggroup.co.kr', to=TEAM, body='윤영욱 대리 검토 부탁드립니다.',
+                  when=datetime.combine(TODAY - timedelta(days=44), datetime.min.time(), tzinfo=KST))
+        self.go()
+        self.assertEqual([i['subject'] for i in self.items()], ['새 안내'])
+
+    def test_works_without_section(self):
+        self.todo()   # 「## 메일 요청」 절이 없다
+        self.mail('안내', frm='p@kggroup.co.kr', to=TEAM, body='윤영욱 대리 검토 부탁드립니다.')
+        r = self.go()
+        self.assertEqual((r.failed, r.warnings, r.requested), (False, [], 1))
+        self.assertEqual(len(self.items('request')), 1)
+        self.assertNotIn('req_judged', json.loads((self.data / 'judge.json').read_text(encoding='utf-8')))
+
+    def test_off_without_me_rule(self):
+        (self.vault / '_mail-ingest' / 'reply-rules.tsv').write_text(judge.SEED_RULES, encoding='utf-8')
+        self.todo()
+        self.mail('안내', frm='p@kggroup.co.kr', to=TEAM, body='윤영욱 대리 검토 부탁드립니다.')
+        r = self.go()
+        self.assertEqual((r.requested, r.warnings), (0, []))
+        self.assertEqual(self.mine()['items'], [])
+
+    def test_dry_run_counts_only(self):
+        p = self.todo()
+        before = p.read_bytes()
+        self.mail('비밀 안내', frm='p@kggroup.co.kr', to=TEAM, body='윤영욱 대리 비밀내용 검토 부탁드립니다.')
+        r = self.go(dry_run=True)
+        self.assertEqual(r.requested, 1)
+        self.assertEqual(p.read_bytes(), before)
+        self.assertFalse((self.data / MINE).exists())
+        self.assertFalse((self.data / 'judge.json').exists())
+        self.assertIn('요청 1 · 브리핑 0', r.summary())
+        self.assertNotIn('비밀', repr(r.reasons) + repr(r.warnings) + r.summary())
+
+    def test_mine_json_has_no_body_beyond_brief_text(self):
+        self.todo()
+        self.mail('안내', frm='p@kggroup.co.kr', to=TEAM, body='윤영욱 대리 비밀내용 검토 부탁드립니다.')
+        self.go()
+        (it,) = self.items('request')
+        self.assertNotIn('text', it)
+        self.assertNotIn('비밀내용', (self.data / MINE).read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':
