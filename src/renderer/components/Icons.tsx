@@ -536,3 +536,18 @@ export const IconTarget = (p: IconProps) => (
     <circle cx="12" cy="12" r="1" />
   </Svg>
 );
+
+/** 업무딸깍(눌러서 실행) — 포크 대시보드 */
+export const IconClick = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9 9l10 4-4 1.5-1.5 4z" />
+    <path d="M5 5l1.5 1.5M9 3.5v2M3.5 9h2M5 13l1.5-1.5" />
+  </Svg>
+);
+
+/** 실행(재생) — 업무딸깍 [실행] */
+export const IconPlay = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M8 5l11 7-11 7z" />
+  </Svg>
+);

@@ -1,6 +1,18 @@
 // 풀스크린 「달력」(포크 — 설계 §5.3): 머리(「2026년 12월」 ‹ 오늘 ›) + 한 달 칸 + 오른쪽 열(메일 현황 자리 — 나중 작업이 채운다).
 // 일정은 main 이 정규화한 CalEvent 를 받아 그리기만 한다(§5.7). 주소가 하나도 없으면 설정으로 안내한다.
 import { useMemo, useState, type ReactElement } from 'react';
+import { CALENDAR_SHAPE } from './MonthGrid';
+import type { CalendarKind } from '../../../../shared/calendar';
+import type { DashboardSettings } from '../../../../shared/dashboard';
+import { weekOf } from '../../../../shared/weekly';
+import { useDashboardPiece } from '../../../hooks/useDashboardPiece';
+import { filterShown } from '../../../lib/weekly';
+import { getRadar } from '../../../api';
+import { errorText } from '../../../lib/snapshot';
+import { HelloBand } from './HelloBand';
+import { WeeklyPanel } from './WeeklyPanel';
+import { StudyCard } from './StudyCard';
+import { DensityChart } from './DensityChart';
 import { CALENDAR_KINDS, CALENDAR_LABEL, type CalendarView } from '../../../../shared/calendar';
 import { IconSettings } from '../../../components/Icons';
 import { useCalendar } from '../../../hooks/useCalendar';
@@ -55,7 +67,23 @@ export function CalendarPage({ today, onOpenSettings, onOpenMail }: CalendarPage
   const month = chosen ?? monthOf(today);
   const { view, error } = useCalendar(month);
   const mine = useMine();
-  const events = view?.events;
+  const dash = useDashboardPiece<DashboardSettings>('dashboard', (api) => api.getDashboard?.());
+  const showWork = dash.value?.show.work ?? true;
+  const showPersonal = dash.value?.show.personal ?? true;
+  const show = useMemo<Record<CalendarKind, boolean>>(() => ({ work: showWork, personal: showPersonal }), [showWork, showPersonal]);
+  const thisMonday = weekOf(today).monday;
+  const [pickedMonday, setPickedMonday] = useState<string | null>(null);
+  const selMonday = pickedMonday ?? thisMonday;
+  const [addError, setAddError] = useState<string | null>(null);
+  const addOn = (date: string): void => {
+    setAddError(null);
+    getRadar()
+      ?.addToCalendar('', date)
+      .catch((err: unknown) => setAddError(errorText(err)));
+  };
+  const toggle = (k: CalendarKind): void => void dash.run((api) => api.setCalendarShow?.(k, !show[k]));
+  const allEvents = view?.events;
+  const events = useMemo(() => (allEvents ? filterShown(allEvents, show) : undefined), [allEvents, show]);
   const holidays = view?.holidays;
   const weeks = useMemo(() => buildMonthGrid(month, events ?? [], holidays ?? [], today, MAX_PER_DAY), [month, events, holidays, today]);
   const full = useMemo(() => {
@@ -67,7 +95,9 @@ export function CalendarPage({ today, onOpenSettings, onOpenMail }: CalendarPage
   const problems = problemLines(view, new Date());
 
   return (
-    <main className="cal scroll" aria-labelledby="cal-title" data-testid="calendar-page" data-month={month}>
+    <div className="dash scroll" data-testid="dashboard-page">
+    <HelloBand today={today} settings={dash.value} holidays={holidays ?? []} />
+    <main className="cal" aria-labelledby="cal-title" data-testid="calendar-page" data-month={month}>
       <div className="cal-main">
         <header className="cal-head">
           <h1 id="cal-title" className="detail-title" tabIndex={-1}>
@@ -84,11 +114,19 @@ export function CalendarPage({ today, onOpenSettings, onOpenMail }: CalendarPage
               ›
             </button>
           </div>
-          <span className="cal-legend" aria-hidden="true">
+          <span className="cal-toggles" role="group" aria-label="보일 달력">
             {CALENDAR_KINDS.map((k) => (
-              <span key={k} className={`cal-legend-item cal-legend-item--${k}`}>
+              <button
+                key={k}
+                type="button"
+                className={`tg${show[k] ? ' on' : ''}`}
+                data-testid={`cal-toggle-${k}`}
+                aria-pressed={show[k]}
+                onClick={() => toggle(k)}
+              >
+                <i className={`dot ${CALENDAR_SHAPE[k]}`} aria-hidden="true" />
                 {CALENDAR_LABEL[k]}
-              </span>
+              </button>
             ))}
           </span>
         </header>
@@ -97,9 +135,9 @@ export function CalendarPage({ today, onOpenSettings, onOpenMail }: CalendarPage
             {p}
           </p>
         ))}
-        {error && (
+        {(error ?? addError ?? dash.error) && (
           <p className="cal-problem" role="alert" data-testid="cal-error">
-            {error}
+            {error ?? addError ?? dash.error}
           </p>
         )}
         {noUrl && (
@@ -112,12 +150,25 @@ export function CalendarPage({ today, onOpenSettings, onOpenMail }: CalendarPage
           </div>
         )}
         {/* 달마다 새로 그린다 — 펼친 「+N」 목록이 다른 달로 따라가지 않게 */}
-        <MonthGrid key={month} weeks={weeks} allOf={(date) => full.get(date) ?? []} />
+        <MonthGrid
+          key={month}
+          weeks={weeks}
+          allOf={(date) => full.get(date) ?? []}
+          selMonday={selMonday}
+          onPickDay={(date) => setPickedMonday(weekOf(date).monday)}
+          onAddDay={addOn}
+        />
+        <div className="dash-bottom">
+          <StudyCard />
+          <DensityChart month={month} events={events ?? []} selMonday={selMonday} onPick={setPickedMonday} />
+        </div>
       </div>
-      {/* 오른쪽 열: 메일 현황(설계 §5.6) */}
+      {/* 오른쪽 열: 주간 할 일 · 메일 현황(설계 §5.1) */}
       <div className="cal-side" data-testid="cal-side">
+        <WeeklyPanel monday={selMonday} thisMonday={thisMonday} onThisWeek={() => setPickedMonday(null)} />
         <MinePanel mine={mine} onOpenMail={onOpenMail} />
       </div>
     </main>
+    </div>
   );
 }

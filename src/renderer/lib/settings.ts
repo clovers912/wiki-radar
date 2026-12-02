@@ -26,6 +26,7 @@ export const SETTINGS_TAB_LABEL: Readonly<Record<SettingsTab, string>> = {
   me: '나',
   wiki: '위키',
   calendar: '달력',
+  dashboard: '대시보드',
   mailIn: '메일 받기',
   mailOut: '메일 보내기',
   ai: 'AI',
@@ -39,7 +40,7 @@ const HIDDEN_TABS: ReadonlySet<SettingsTab> = new Set<SettingsTab>([
   ...(FEATURES.voc ? [] : (['voc'] as const)),
   ...(FEATURES.voc || FEATURES.teamWiki ? [] : (['me'] as const)),
   // 달력 칸은 포크 전용(src/shared/fork.ts)
-  ...(CALENDAR_ENABLED ? [] : (['calendar'] as const)),
+  ...(CALENDAR_ENABLED ? [] : (['calendar', 'dashboard'] as const)),
 ]);
 
 export const SETTINGS_TAB_LIST: readonly { key: SettingsTab; label: string; testid: string }[] = SETTINGS_TABS.filter((key) => !HIDDEN_TABS.has(key)).map((key) => ({

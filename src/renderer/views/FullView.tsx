@@ -44,6 +44,7 @@ import {
   IconCalendar,
   IconChanges,
   IconChecklist,
+  IconClick,
   IconChevronDown,
   IconFolder,
   IconMail,
@@ -120,6 +121,7 @@ import { VocView, type VocTarget } from './full/VocView';
 import { FEATURES } from '../../shared/edition';
 import { CALENDAR_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
 import { CalendarPage } from './full/calendar/CalendarPage';
+import { ToolsPage } from './full/ToolsPage';
 import { ChangesView, INITIAL_WIKI_CHANGES, type WikiChangesSelection } from './full/wiki/ChangesView';
 import { ContextView } from './full/ContextView';
 import { PendingView } from './full/PendingView';
@@ -134,7 +136,7 @@ interface Selection {
 }
 
 /** 내비로 고르는 화면 */
-type FullPage = 'calendar' | 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
+type FullPage = 'calendar' | 'tools' | 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
 /** 위키가 없을 때 할 일 대신 여는 화면(공개판은 VOC 가 없다 — src/shared/edition.ts) */
 const NO_WIKI_PAGE: FullPage = FEATURES.voc ? 'voc' : 'mail';
 /** 풀스크린 첫 화면 — 포크는 달력(설계 §5.3), 공개판은 할 일 */
@@ -249,6 +251,20 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
             )}
           </button>
         </li>
+        {CALENDAR_ENABLED && (
+          <li>
+            <button
+              type="button"
+              className="nav-item"
+              data-testid="nav-tools"
+              aria-current={page === 'tools' ? 'page' : undefined}
+              onClick={() => onPage('tools')}
+            >
+              <IconClick size={18} />
+              <span className="nav-item-label">업무딸깍</span>
+            </button>
+          </li>
+        )}
       </ul>
       <p id="nav-group-incoming" className="nav-group-title" data-testid="nav-group-incoming">
         들어오는 것
@@ -1314,6 +1330,8 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
             openMailTarget(key);
           }}
         />
+      ) : page === 'tools' && CALENDAR_ENABLED ? (
+        <ToolsPage onOpenSettings={() => openSettingsTab('dashboard')} />
       ) : page === 'setup' ? (
         <SettingsView
           tab={settingsTab}
@@ -1531,7 +1549,9 @@ function TitleBar({
   const title =
     page === 'calendar'
       ? '달력'
-      : page === 'mail'
+      : page === 'tools'
+        ? '업무딸깍'
+        : page === 'mail'
       ? '메일'
       : page === 'voc'
         ? 'VOC'
