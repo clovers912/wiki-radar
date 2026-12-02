@@ -106,6 +106,7 @@ import { DashboardStore, FORK_SEED } from './dashboard/store';
 import { launchTool } from './dashboard/tools';
 import { TOOL_EXTS } from '../shared/dashboard';
 import { WeeklyService } from './weekly/service';
+import { weekOf } from '../shared/weekly';
 import { StudyService } from './study/service';
 import { NewsService, nextNewsHop } from './news/service';
 import { WeatherService } from './weather/service';
@@ -2145,7 +2146,17 @@ function start(): void {
                   }
                   broadcastDashboard('dashboard');
                 },
-                afterWeekly: () => broadcastDashboard('weekly'),
+                afterWeekly: () => {
+                  broadcastDashboard('weekly');
+                  // 앱이 쓴 주간 파일은 위키 변경 피드에서 「읽음」으로
+                  void wikiDocs?.noteOwnWrite('personal', [weekOf(getToday()).rel]).catch(() => undefined);
+                },
+                weeklyWriteBlock: () =>
+                  wikiLocation.source === 'none'
+                    ? '위키를 「없음」으로 둔 동안은 주간 할 일을 적을 수 없습니다 — 설정 › 위키에서 폴더를 고르세요'
+                    : isDirectory(config.wikiRoot)
+                      ? null
+                      : '위키 폴더를 찾을 수 없어 주간 할 일을 적지 않았습니다 — 설정 › 위키를 확인하세요',
               }
             : undefined,
         testMode: testModeEnv,

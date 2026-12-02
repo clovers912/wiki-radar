@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { launchSpecOf, launchTool, toolPathProblem } from '../../src/main/dashboard/tools';
 
 describe('launchSpecOf', () => {
-  it('.bat · .cmd → cmd.exe /d /c', () => {
-    expect(launchSpecOf('D:\\a b\\웹실행.bat')).toEqual({ kind: 'spawn', command: 'cmd.exe', args: ['/d', '/c', 'D:\\a b\\웹실행.bat'], cwd: 'D:\\a b' });
+  it('.bat · .cmd → cmd.exe /d /s /c ""경로"" 를 그대로(R&D 같은 폴더가 둘로 쪼개지지 않게)', () => {
+    expect(launchSpecOf('D:\\a b\\웹실행.bat')).toEqual({ kind: 'spawn', command: 'cmd.exe', args: ['/d', '/s', '/c', '""D:\\a b\\웹실행.bat""'], cwd: 'D:\\a b', verbatim: true });
+    expect(launchSpecOf('D:\\R&D\\x.bat')).toMatchObject({ args: ['/d', '/s', '/c', '""D:\\R&D\\x.bat""'], verbatim: true });
     expect(launchSpecOf('D:\\a\\x.cmd')).toMatchObject({ kind: 'spawn', command: 'cmd.exe' });
   });
   it('.exe 는 자신, .PS1 대문자도 허용', () => {
@@ -56,5 +57,14 @@ describe('launchTool', () => {
       },
     })) as never;
     await expect(launchTool({ kind: 'spawn', command: 'x.exe', args: [], cwd: 'D:\\' }, { spawn, openPath: async () => '' })).rejects.toThrow();
+  });
+});
+
+describe('toolPathProblem — 배치 파일 경로의 cmd 특수 문자', () => {
+  it('% ^ " 가 든 .bat/.cmd 경로는 거부, .exe 는 허용', () => {
+    expect(toolPathProblem('D:\\a\\%PATH%.bat')).toMatch(/% \^ "/);
+    expect(toolPathProblem('D:\\a^b\\x.cmd')).not.toBeNull();
+    expect(toolPathProblem('D:\\R&D\\x.bat')).toBeNull();
+    expect(toolPathProblem('D:\\a%b\\x.exe')).toBeNull();
   });
 });

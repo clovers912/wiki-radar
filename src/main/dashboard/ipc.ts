@@ -48,6 +48,8 @@ export interface DashboardIpcDeps {
   afterWeekly: () => void;
   /** 파일이 있나(툴 실행 전) — 시험이 덮어쓴다 */
   exists?: (p: string) => boolean;
+  /** 주간 파일을 쓰면 안 되는 이유(위키 「없음」 · 위키 폴더 없음). 쓸 수 있으면 null */
+  weeklyWriteBlock?: () => string | null;
 }
 
 type Register = (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => void;
@@ -101,18 +103,25 @@ export function registerDashboardIpc(handle: Register, d: DashboardIpcDeps): voi
     d.afterWeekly();
     return v;
   };
+  /** 쓰는 핸들러 앞 문지기 — 위키가 없으면 빈 볼트 골격을 만들지 않게 */
+  const canWrite = (): void => {
+    const why = d.weeklyWriteBlock?.() ?? null;
+    if (why) throw new Error(why);
+  };
 
   // ---- 주간 할 일
   handle(C.getWeekly, (_e, monday): WeeklyView => d.weekly.view(requireMonday(monday)));
-  handle(C.weeklyAdd, (_e, monday, text): WeeklyView => wrote(d.weekly.add(requireMonday(monday), requireText(text))));
+  handle(C.weeklyAdd, (_e, monday, text): WeeklyView => (canWrite(), wrote(d.weekly.add(requireMonday(monday), requireText(text)))));
   handle(C.weeklySetDone, (_e, monday, ref, done): WeeklyView => {
     if (typeof done !== 'boolean') throw bad('완료 여부');
+    canWrite();
     return wrote(d.weekly.setDone(requireMonday(monday), requireRef(ref), done));
   });
-  handle(C.weeklyEdit, (_e, monday, ref, text): WeeklyView => wrote(d.weekly.edit(requireMonday(monday), requireRef(ref), requireText(text))));
-  handle(C.weeklyRemove, (_e, monday, ref): WeeklyView => wrote(d.weekly.remove(requireMonday(monday), requireRef(ref))));
+  handle(C.weeklyEdit, (_e, monday, ref, text): WeeklyView => (canWrite(), wrote(d.weekly.edit(requireMonday(monday), requireRef(ref), requireText(text)))));
+  handle(C.weeklyRemove, (_e, monday, ref): WeeklyView => (canWrite(), wrote(d.weekly.remove(requireMonday(monday), requireRef(ref)))));
   handle(C.weeklyCarry, (_e, monday, refs): WeeklyView => {
     if (!Array.isArray(refs) || refs.length < 1 || refs.length > 50) throw bad('가져올 줄');
+    canWrite();
     return wrote(d.weekly.carry(requireMonday(monday), refs.map(requireRef)));
   });
   handle(C.weeklyHideCarry, (_e, monday): WeeklyView => wrote(d.weekly.hideCarry(requireMonday(monday))));
@@ -125,9 +134,10 @@ export function registerDashboardIpc(handle: Register, d: DashboardIpcDeps): voi
   };
   handle(C.getDashboard, (): DashboardSettings => d.store.get());
   handle(C.setGreetingName, (_e, name): DashboardSettings => {
-    const p = greetingNameProblem(name);
+    const trimmed = typeof name === 'string' ? name.trim() : name;
+    const p = greetingNameProblem(trimmed);
     if (p) throw new Error(p);
-    return save({ greetingName: (name as string).trim() }, 'greetingName');
+    return save({ greetingName: trimmed as string }, 'greetingName');
   });
   handle(C.setNewsKeywords, (_e, list): DashboardSettings => {
     const p = newsKeywordsProblem(list);

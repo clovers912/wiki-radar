@@ -4,7 +4,7 @@ import path from 'node:path';
 import { TOOL_EXTS } from '../../shared/dashboard';
 
 export type LaunchSpec =
-  | { kind: 'spawn'; command: string; args: string[]; cwd: string }
+  | { kind: 'spawn'; command: string; args: string[]; cwd: string; verbatim?: boolean }
   | { kind: 'open'; path: string };
 
 const PATH_MAX = 1024;
@@ -22,7 +22,8 @@ export function launchSpecOf(toolPath: string): LaunchSpec | null {
   switch (ext) {
     case '.exe': return { kind: 'spawn', command: toolPath, args: [], cwd };
     case '.bat':
-    case '.cmd': return { kind: 'spawn', command: 'cmd.exe', args: ['/d', '/c', toolPath], cwd };
+    // cmd 는 & ( ) 를 명령 구분으로 읽는다 — /s /c ""경로"" 를 그대로(verbatim) 넘겨야 「R&D」 폴더도 한 경로로 실행된다
+    case '.cmd': return { kind: 'spawn', command: 'cmd.exe', args: ['/d', '/s', '/c', `""${toolPath}""`], cwd, verbatim: true };
     case '.ps1': return { kind: 'spawn', command: 'powershell.exe', args: ['-NoProfile', '-File', toolPath], cwd };
     case '.lnk': return { kind: 'open', path: toolPath };
     default: return null;
@@ -36,6 +37,8 @@ export function toolPathProblem(p: unknown): string | null {
   if (CONTROL_RE.test(p)) return '툴 경로에 제어 문자는 쓸 수 없습니다';
   if (!path.win32.isAbsolute(p)) return '툴 경로는 전체 경로여야 합니다';
   if (!(TOOL_EXTS as readonly string[]).includes(extOf(p))) return `허용 확장자는 ${TOOL_EXTS.join(' ')} 입니다`;
+  // 따옴표 안에서도 cmd 가 %이름% 을 펼치고 ^ " 는 인용을 깬다
+  if ((extOf(p) === '.bat' || extOf(p) === '.cmd') && /[%^"]/.test(p)) return '배치 파일 경로에 % ^ " 는 쓸 수 없습니다 — 폴더나 파일 이름을 바꿔 주세요';
   return null;
 }
 
@@ -52,7 +55,13 @@ export async function launchTool(spec: LaunchSpec, deps: LaunchDeps): Promise<vo
     return;
   }
   await new Promise<void>((resolve, reject) => {
-    const child = deps.spawn(spec.command, spec.args, { cwd: spec.cwd, detached: true, stdio: 'ignore', windowsHide: false });
+    const child = deps.spawn(spec.command, spec.args, {
+      cwd: spec.cwd,
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false,
+      ...(spec.verbatim ? { windowsVerbatimArguments: true } : {}),
+    });
     // 시작 실패(ENOENT 등)는 error 이벤트로 온다 — 비동기이므로 한 틱 뒤에 성공으로 본다
     child.once('error', reject);
     child.unref();
