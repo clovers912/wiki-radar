@@ -102,6 +102,14 @@ class BriefTest(unittest.TestCase):
         self.assertIn('1인 수행', items[1].text)
         self.assertIsNone(items[1].due)
 
+    def test_long_key_is_hashed_and_stable(self):
+        sentence = '담당 변경: 윤영욱 대리 회귀검수 ' + '가나다라마바사 ' * 60 + '(3일 지남)'
+        a = brief_items(sentence, SENT, ME)[0].key
+        b = brief_items(sentence.replace('3일', '9일'), SENT, ME)[0].key
+        self.assertTrue(a.startswith('h:'))
+        self.assertEqual(a, b)
+        self.assertLessEqual(len('brief:' + a), 300)
+
     def test_key_ignores_day_counters(self):
         a = brief_items('담당 변경: 윤영욱 대리 회귀검수 (3일 지남 · 약 5일째)', SENT, ME)[0].key
         b = brief_items('담당 변경: 윤영욱 대리 회귀검수 (4일 지남 · 약 6일째)', SENT, ME)[0].key

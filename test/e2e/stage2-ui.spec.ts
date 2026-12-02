@@ -23,6 +23,7 @@ import {
   type AppLogs,
   type WikiSandbox,
 } from './app';
+import { CALENDAR_ENABLED } from '../../src/shared/fork';
 
 const TODAY = '2026-09-23';
 const TODO = '_private/mgmt/내 할 일.md';
@@ -163,6 +164,7 @@ test.describe('2단계 화면 회귀(알림 자리·초점·일부만 저장·�
     full = await windowByMode(app, 'full');
     await sidebar.evaluate(() => window.radar.setMode('full'));
     await expect.poll(() => windowVisibility(app)).toEqual({ sidebar: false, full: true });
+    if (CALENDAR_ENABLED) await full.getByTestId('nav-tasks').click();
   });
 
   test.afterEach(async ({}, testInfo) => {

@@ -105,6 +105,30 @@ describe('MineService', () => {
     expect(() => setup([]).svc.dismiss('other:1')).toThrow();
     expect(parseMineItem(null)).toBeNull();
   });
+  it('dismissed item returns when its due changes, stays hidden when same', () => {
+    const { svc, collectorDir, make } = setup([item({ key: 'req:d', due: '2026-12-20' })]);
+    expect(svc.dismiss('req:d')).toEqual([]);
+    expect(keys(make())).toEqual([]);
+    fs.writeFileSync(path.join(collectorDir, 'mine.json'), JSON.stringify({ version: 1, generated: '2026-12-14T09:00:00', items: [item({ key: 'req:d', due: '2026-12-24' })] }));
+    expect(keys(make())).toEqual(['req:d']);
+    fs.writeFileSync(path.join(collectorDir, 'mine.json'), JSON.stringify({ version: 1, generated: '2026-12-14T09:00:00', items: [item({ key: 'req:d', due: '2026-12-20' })] }));
+    expect(keys(make())).toEqual([]);
+  });
+  it('old plain dismissed key hides regardless of due', () => {
+    const { collectorDir, make } = setup([item({ key: 'req:o', due: '2026-12-20' })]);
+    void collectorDir;
+    const s = make();
+    fs.writeFileSync((s as unknown as { d: { stateFile: string } }).d.stateFile, JSON.stringify({ version: 1, keys: ['req:o'] }));
+    expect(keys(s)).toEqual([]);
+  });
+  it('a 300-char key still parses', () => {
+    const key = 'brief:' + 'k'.repeat(294);
+    expect(parseMineItem(item({ key, kind: 'brief' }))?.key).toBe(key);
+  });
+  it('test mode defaults to a folder under data dir, not LOCALAPPDATA', () => {
+    expect(mineDataDir({ LOCALAPPDATA: 'C:\L' }, 'D:\data')).toBe(path.join('D:\data', 'mail-data'));
+    expect(mineDataDir({ WIKI_RADAR_MAIL_DATA: 'E:\m' }, 'D:\data')).toBe('E:\m');
+  });
   it('mineDataDir follows collector rule', () => {
     expect(mineDataDir({ WIKI_RADAR_MAIL_DATA: 'D:\m' })).toBe('D:\m');
     expect(mineDataDir({ LOCALAPPDATA: 'C:\L' })).toBe(path.join('C:\L', 'wiki-radar-mail'));

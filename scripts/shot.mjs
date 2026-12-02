@@ -1226,6 +1226,8 @@ async function main() {
   env.WIKI_RADAR_USER_DATA = userDataDir;
   // 2단계: 대기열(queue.json)·실행 기록도 임시 폴더에. 물려받은 WIKI_RADAR_DATA 가 실제 폴더를 가리켜도 덮어쓴다.
   env.WIKI_RADAR_DATA = userDataDir;
+  // 메일 현황: 실제 %LOCALAPPDATA%\wiki-radar-mail 을 읽지 않게 임시 폴더로
+  env.WIKI_RADAR_MAIL_DATA = path.join(userDataDir, 'mail-data');
   // claude 는 가짜(반영은 실패만 하는 모드)로 막아 둔다 — 스크린샷 도구가 진짜 claude 를 부를 일은 없다.
   // 회신 초안(reply 화면)은 가짜의 ok 초안 — 어떤 파일도 쓰지 않는다(실제 위키에서는 가짜가 아무것도 하지 않고 끝난다).
   env.WIKI_RADAR_CLAUDE = path.join(ROOT, 'test', 'fixtures', 'fake-claude.mjs');

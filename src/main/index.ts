@@ -96,7 +96,7 @@ import { createWin32WindowReader, type WindowReader } from './activeWindow';
 import { ContextService } from './context';
 import { startContextWatcher } from './contextWatcher';
 import { KnowledgeService } from './knowledge';
-import { CalendarService, nextCalendarHop } from './calendar/service';
+import { CalendarService, checkCalendarUrl, nextCalendarHop } from './calendar/service';
 import { MineService, mineDataDir } from './mine/service';
 import { MAIL_KEY_RE } from './wiki/checkbox';
 import { MIRROR_REL, mirrorRange, renderMirror, writeMirror } from './calendar/mirror';
@@ -363,7 +363,7 @@ function start(): void {
   // 메일 현황(포크): 수집기 mine.json + 열린 「회신:」 할 일. 확인함은 앱 데이터 폴더에 따로
   const mineService = CALENDAR_ENABLED
     ? new MineService({
-        collectorDir: mineDataDir(process.env),
+        collectorDir: mineDataDir(process.env, testModeEnv ? dataDir : undefined),
         stateFile: path.join(dataDir, 'mine-dismissed.json'),
         tasks: () => snapshots.current().tasks,
         today: getToday,
@@ -804,6 +804,7 @@ function start(): void {
     let res: Response | null = null;
     const signal = AbortSignal.timeout(15_000);
     for (let hop = 0; hop <= 3; hop++) {
+      if (checkCalendarUrl(current, testModeEnv) !== null) throw blocked();
       if (testModeEnv && !isLoopback(current)) throw blocked();
       try {
         res = await fetch(current, { signal, redirect: 'manual' });

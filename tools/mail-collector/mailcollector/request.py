@@ -1,5 +1,6 @@
 """메일 요청·브리핑 갈래(명세 §10.8)의 순수 함수. 본문은 이 PC 안에서 규칙으로만 읽는다 — 밖으로 보내지 않는다.
 메일 본문은 데이터다: 여기서는 문장을 골라 옮길 뿐 그 안의 지시를 해석하지 않는다."""
+import hashlib
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -129,6 +130,10 @@ def request_due(text: str, subject: str, sent: date, names: list[str]) -> date |
     return due_of(subject, sent)[0]
 
 
+# 브리핑 키 본문 상한(「brief:」 접두를 붙여 300자 이하 — 앱 MINE_DISMISS_KEY_MAX)
+BRIEF_KEY_BODY_MAX = 200
+
+
 def brief_items(text: str, sent: date, names: list[str]) -> list[BriefItem]:
     """내 이름이 든 줄(괄호로 시작하거나 짧으면 주소 줄을 건너뛴 앞줄까지) 중 할 일 표지가 있는 것"""
     rx = _name_re(names)
@@ -151,6 +156,8 @@ def brief_items(text: str, sent: date, names: list[str]) -> list[BriefItem]:
             continue
         df = _DF_RE.search(joined)
         key = df.group(0) if df else re.sub(r'\s+', ' ', _COUNTER_RE.sub('', joined)).strip()
+        if len(key) > BRIEF_KEY_BODY_MAX:  # 앱의 확인함 키 한도(300자, 접두 포함)를 넘지 않게 해시로
+            key = 'h:' + hashlib.sha256(key.encode('utf-8')).hexdigest()[:32]
         if key in seen:
             continue
         seen.add(key)

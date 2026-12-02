@@ -56,6 +56,14 @@ describe('checkAddInput', () => {
     expect(checkAddInput('제목', 20261231)).toBeNull();
     expect(checkAddInput('제목', '2026-12-31')).toEqual({ title: '제목', date: '2026-12-31' });
   });
+  it('checkAddInput shortens long titles by code points and drops lone surrogates', () => {
+    expect(checkAddInput('가'.repeat(250), '2026-12-31')?.title).toBe('가'.repeat(200));
+    const emoji = checkAddInput('😀'.repeat(250), '2026-12-31')?.title ?? '';
+    expect(Array.from(emoji)).toHaveLength(200);
+    expect(emoji.length).toBe(400);
+    expect(checkAddInput('a\uD800b', '2026-12-31')?.title).toBe('ab');
+    expect(checkAddInput('\uDC00', '2026-12-31')).toBeNull();
+  });
 });
 
 describe('addToCalendar IPC', () => {

@@ -213,6 +213,8 @@ export async function launchApp({
     fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
     fs.writeFileSync(settingsFile, JSON.stringify(next), 'utf8');
   }
+  // 메일 현황(mine.json): 실제 %LOCALAPPDATA%\wiki-radar-mail 을 읽지 않게 이번 실행의 임시 폴더로(시험이 env 로 따로 주면 그쪽이 이긴다)
+  env.WIKI_RADAR_MAIL_DATA = path.join(env.WIKI_RADAR_DATA, 'mail-data');
   // claude 는 언제나 가짜. 물려받은 WIKI_RADAR_CLAUDE 나 PATH 의 진짜 claude 로 가지 않게 덮어쓴다.
   env.WIKI_RADAR_CLAUDE = FAKE_CLAUDE;
   env.FAKE_CLAUDE_MODE = claudeMode ?? 'fail';

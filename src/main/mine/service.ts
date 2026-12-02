@@ -22,9 +22,11 @@ export interface MineJsonItem {
 }
 
 /** 수집기 data_dir() 와 같은 규칙 */
-export function mineDataDir(env: NodeJS.ProcessEnv): string {
+export function mineDataDir(env: NodeJS.ProcessEnv, testDataDir?: string): string {
   const e = (env.WIKI_RADAR_MAIL_DATA ?? '').trim();
   if (e) return e;
+  // 시험 모드: 실제 사용자 폴더(%LOCALAPPDATA%)를 읽지 않고 앱 데이터 폴더 밑 빈 폴더로
+  if (testDataDir !== undefined) return path.join(testDataDir, 'mail-data');
   const base = env.LOCALAPPDATA || path.join(env.USERPROFILE || env.HOME || '', 'AppData', 'Local');
   return path.join(base, 'wiki-radar-mail');
 }
@@ -59,6 +61,11 @@ export function checkDismissKey(key: unknown): string | null {
   return key.startsWith('req:') || key.startsWith('brief:') ? key : null;
 }
 
+/** 확인함 저장 항목: key + '@' + 기한(없으면 빈 문자열) */
+export function dismissEntry(key: string, due?: string): string {
+  return `${key}@${due ?? ''}`;
+}
+
 function within(o: { due?: string; date: string }, today: string): boolean {
   if (o.due) return today <= addDays(o.due, MINE_OVERDUE_KEEP_DAYS);
   return o.date >= addDays(today, -MINE_RECENT_DAYS);
@@ -67,7 +74,8 @@ function within(o: { due?: string; date: string }, today: string): boolean {
 export function selectMine(o: { mine: MineJsonItem[]; tasks: Task[]; dismissed: ReadonlySet<string>; today: string }): MineItem[] {
   const out: MineItem[] = [];
   for (const m of o.mine) {
-    if (o.dismissed.has(m.key)) continue;
+    // 확인함은 key@기한 단위 — 같은 항목이 새 기한으로 돌아오면 다시 보인다. 예전 형식(기한 없는 key)은 기한과 무관하게 숨김
+    if (o.dismissed.has(m.key) || o.dismissed.has(dismissEntry(m.key, m.due))) continue;
     if (m.kind === 'request' && m.replied) continue;
     if (!within(m, o.today)) continue;
     out.push({
@@ -157,7 +165,8 @@ export class MineService {
     const ok = checkDismissKey(key);
     if (!ok) throw new Error('잘못된 요청입니다: 확인함 키');
     const keys = this.readDismissed();
-    keys.add(ok);
+    const due = this.readMine().items.find((m) => m.key === ok)?.due;
+    keys.add(dismissEntry(ok, due));
     writeJsonAtomic(this.d.stateFile, { version: 1, keys: [...keys] });
     return this.list();
   }

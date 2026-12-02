@@ -33,6 +33,7 @@ import {
   type FakeSmtp,
   type WikiSandbox,
 } from './app';
+import { CALENDAR_ENABLED } from '../../src/shared/fork';
 
 const TODAY = '2026-09-23';
 const TODO = '_private/mgmt/내 할 일.md';
@@ -327,6 +328,7 @@ async function fullWindow(a: ElectronApplication): Promise<Page> {
   const full = await windowByMode(a, 'full');
   await sidebar.evaluate(() => window.radar.setMode('full'));
   await expect.poll(() => windowVisibility(a)).toEqual({ sidebar: false, full: true });
+  if (CALENDAR_ENABLED) await full.getByTestId('nav-tasks').click();
   return full;
 }
 
