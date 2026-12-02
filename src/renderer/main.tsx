@@ -2,6 +2,8 @@
 import 'pretendard/dist/web/static/Pretendard-Regular.css';
 import 'pretendard/dist/web/static/Pretendard-SemiBold.css';
 import 'pretendard/dist/web/static/Pretendard-Bold.css';
+// 큰 글씨(인사·화면 제목·카드 제목·이름)는 주아체(OFL, 2026-12-02 소유자 결정) — 역시 앱에 내장
+import '@fontsource/jua/400.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/components.css';

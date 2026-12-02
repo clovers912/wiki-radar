@@ -503,3 +503,18 @@
 
 /* 두 줄로 넘어가는 일정 칩 — 글자를 왼쪽으로 */
 .dash .cal-ev-title { text-align: left; flex: 1; min-width: 0; }
+
+/* 큰 글씨 = 주아체(2026-12-02 소유자 결정) */
+.hello-big,
+.dash .cal-head .detail-title,
+.dash-h,
+.mine-title,
+.brand-name,
+.tools-page .detail-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.hello-big { font-size: 24px; }
+.dash-h { font-size: 16px; }
+.dash .cal-head .detail-title { font-size: 26px; }

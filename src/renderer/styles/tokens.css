@@ -58,6 +58,8 @@
 
   /* 글꼴 */
   --font: 'Pretendard', 'Malgun Gothic', sans-serif;
+  /* 큰 글씨 — 주아체는 굵기가 하나(400)뿐이라 font-weight 를 400 으로 둔다(가짜 굵게 방지) */
+  --font-display: 'Jua', 'Pretendard', 'Malgun Gothic', sans-serif;
   --font-mono: Consolas, 'Cascadia Mono', 'Malgun Gothic', monospace;
   --fs-11: 12px;
   --fs-12: 12px;
