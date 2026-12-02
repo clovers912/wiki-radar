@@ -39,6 +39,25 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
     await expect(full.locator('#weekly-title')).toContainText('12월 2주차');
   });
 
+  test('글꼴: 인사 큰 글씨·본문 모두 내장 Pretendard 로 그린다(맑은 고딕으로 떨어지지 않음)', async () => {
+    const r = await full.evaluate(async () => {
+      await document.fonts.ready;
+      const big = document.querySelector('[data-testid="hello-greeting"]') as HTMLElement;
+      const used = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family}:${f.weight}`);
+      return {
+        family: getComputedStyle(big).fontFamily,
+        weight: getComputedStyle(big).fontWeight,
+        bold: document.fonts.check(`700 22px Pretendard`, '좋은 오후예요'),
+        regular: document.fonts.check(`400 14px Pretendard`, '이번 주'),
+        used,
+      };
+    });
+    expect(r.family).toMatch(/^"?Pretendard/);
+    expect(r.bold).toBe(true);
+    expect(r.regular).toBe(true);
+    expect(r.used.some((u) => /Pretendard:(700|bold)/i.test(u))).toBe(true);
+  });
+
   test('할 일 추가 → 주간 파일 생김 · 체크 → 완료 · 할 일 화면엔 없음', async () => {
     const input = full.getByTestId('weekly-add');
     await input.fill('원고 확정');
