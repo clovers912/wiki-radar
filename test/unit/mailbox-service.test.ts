@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { MailboxSummary, SentMailRecord, Task } from '../../src/shared/types';
 import { MAILBOX_PROBLEMS, MailboxService } from '../../src/main/mail/mailbox';
 import { MAIL_INDEX_FILE } from '../../src/main/wiki/mailIndex';
+import { parseServerFlags, type ServerFlags } from '../../src/main/mail/serverFlags';
 import { mailRel, mailText, rmrf, tempWiki, writeFile } from './mailFixtures';
 
 const NOW = new Date('2026-09-23T10:00:00+09:00');
@@ -25,7 +26,7 @@ const D = mailRel('대륙물산', '2026-09-21_1100_박담당_자재 단가 문�
 const N1 = mailRel('_노이즈-추정', '2026-09-22_0700_뉴스_주간 소식 1_nnnnn1');
 const Q = mailRel('_격리', '2026-09-22_0800_보안_계정 확인 필요_qqqqq1');
 
-function setup(opts: { tasks?: () => readonly Task[]; sent?: () => readonly SentMailRecord[]; noMailDir?: boolean } = {}) {
+function setup(opts: { tasks?: () => readonly Task[]; sent?: () => readonly SentMailRecord[]; noMailDir?: boolean; serverFlags?: () => ServerFlags | null } = {}) {
   const root = tempWiki();
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-mailbox-data-'));
   dirs.push(root, data);
@@ -53,6 +54,7 @@ function setup(opts: { tasks?: () => readonly Task[]; sent?: () => readonly Sent
       return { close: () => undefined };
     },
     cacheWriteDelayMs: 10,
+    ...(opts.serverFlags ? { serverFlags: opts.serverFlags } : {}),
   });
   services.push(svc);
   return { root, data, svc, summaries, fireWatch: () => fire?.() };
@@ -97,7 +99,7 @@ describe('MailboxService', () => {
     expect(svc.list({ ...ALL, query: '본문에만 있는 말' }).total).toBe(0);
     expect(svc.list({ ...ALL, offset: 1, limit: 1 }).threads).toHaveLength(1);
     const folders = page.folders.map((f) => f.name);
-    expect(folders[0]).toBe(HG);
+    expect(folders.indexOf(HG)).toBeGreaterThanOrEqual(0); // 순서는 그룹웨어 순(받은편지함 → … → 옛 분류, 가나다)
     expect(page.folders.find((f) => f.name === HG)).toEqual({ name: HG, count: 3, unread: 1 });
   });
 
@@ -267,13 +269,46 @@ describe('MailboxService', () => {
     expect(fs.existsSync(path.join(data, 'mail-state.json'))).toBe(false);
   });
 
+  it('서버 스냅숏: 안 읽음·메일함을 그룹웨어와 맞추고, 스냅숏이 바뀌면 다시 확인할 때 보기를 고친다', async () => {
+    let snap: ServerFlags | null = parseServerFlags(
+      JSON.stringify({
+        version: 1,
+        at: 't1',
+        since: '2026-09-14',
+        folders: ['INBOX', 'INBOX/거래처/한결'],
+        mails: [
+          { mid: '<b@hg>', folder: 'INBOX/거래처/한결', seen: true },
+          { mid: '<c@hg>', folder: 'INBOX/거래처/한결', seen: true },
+          { mid: '<d@dr>', folder: 'INBOX', seen: false },
+        ],
+      }),
+    );
+    const { svc } = setup({ serverFlags: () => snap });
+    await svc.start();
+    const page = svc.list(ALL);
+    const names = page.folders.map((f) => f.name);
+    // 그룹웨어 폴더가 먼저(받은편지함 → 그 아래), 스냅숏에 없는 옛 메일은 옛 분류 그대로
+    expect(names.slice(0, 2)).toEqual(['받은편지함', '거래처/한결']);
+    expect(page.folders.find((f) => f.name === '받은편지함')).toEqual({ name: '받은편지함', count: 1, unread: 1 });
+    expect(page.folders.find((f) => f.name === '거래처/한결')).toEqual({ name: '거래처/한결', count: 2, unread: 0 });
+    // A(09-12)는 기간 밖 → 읽음 · B·C 는 서버에서 읽음 → D(서버 안 읽음) + Q(스냅숏에 없는 격리 메일 — 예전 규칙) 둘
+    expect(svc.summary().unread).toBe(2);
+    expect(svc.list({ ...ALL, folder: '받은편지함' }).total).toBe(1);
+    // 그룹웨어에서 D 를 읽음 → 수집기가 스냅숏을 새로 씀 → 다음 확인에서 반영
+    snap = parseServerFlags(
+      JSON.stringify({ version: 1, at: 't2', since: '2026-09-14', folders: ['INBOX'], mails: [{ mid: '<b@hg>', folder: 'INBOX/거래처/한결', seen: true }, { mid: '<c@hg>', folder: 'INBOX/거래처/한결', seen: true }, { mid: '<d@dr>', folder: 'INBOX', seen: true }] }),
+    );
+    await svc.refresh();
+    expect(svc.summary().unread).toBe(1);
+  });
+
   it('색인 캐시: 끄면 쓰고, 다시 켜면 캐시로 먼저 보인 뒤 다시 읽지 않는다', async () => {
     const { root, data, svc } = setup();
     await svc.start();
     svc.stop();
     services.length = 0;
     const cache = JSON.parse(fs.readFileSync(path.join(data, MAIL_INDEX_FILE), 'utf8'));
-    expect(cache.version).toBe(1);
+    expect(cache.version).toBe(2);
     expect(cache.entries).toHaveLength(7);
     const logs: string[] = [];
     const again = new MailboxService({

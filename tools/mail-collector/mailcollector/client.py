@@ -1,4 +1,5 @@
-"""IMAP 접속(명세 §1). 서버는 읽기만 한다 — 이 클래스에는 읽기 명령만 있다(EXAMINE·UID SEARCH·UID FETCH BODY.PEEK[]).
+"""IMAP 접속(명세 §1). 서버는 읽기만 한다 — 이 클래스에는 읽기 명령만 있다(EXAMINE·UID SEARCH·UID FETCH BODY.PEEK[]·
+UID FETCH (FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)]) — 읽음 상태 스냅숏, PEEK 라 읽음 표시를 바꾸지 않는다).
 쓰기 명령(STORE·COPY·MOVE·EXPUNGE·CREATE·DELETE·RENAME·APPEND)은 메서드로 만들지 않는다."""
 import imaplib
 import ssl
@@ -9,6 +10,8 @@ from typing import Protocol
 
 _MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 _FETCH_ITEMS = '(UID FLAGS INTERNALDATE BODY.PEEK[])'
+_FLAGS_ITEMS = '(UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])'
+_MID_RE = re.compile(rb'^message-id:[ \t]*((?:.|\r?\n[ \t])*)', re.IGNORECASE | re.MULTILINE)
 TIMEOUT_S = 60
 
 
@@ -26,7 +29,16 @@ class MailClient(Protocol):
     def search_since(self, d: date) -> list[int]: ...
     def search_after(self, last_uid: int) -> list[int]: ...
     def fetch(self, uids: list[int]) -> list[Fetched]: ...
+    def fetch_flags(self, uids: list[int]) -> list[tuple[int, frozenset, str]]: ...
     def logout(self) -> None: ...
+
+
+def message_id_of(header: bytes) -> str:
+    """HEADER.FIELDS (MESSAGE-ID) 응답에서 Message-ID 값(접힌 줄은 펴서). 없으면 ''"""
+    m = _MID_RE.search(header or b'')
+    if not m:
+        return ''
+    return re.sub(rb'\s+', b' ', m.group(1)).decode('ascii', 'replace').strip()
 
 
 def _quote(name: str) -> str:
@@ -123,6 +135,13 @@ class ImapClient:
             return []
         data = self._ok(*self._m.uid('FETCH', ','.join(str(u) for u in uids), _FETCH_ITEMS), 'FETCH')
         return parse_fetch_response(data)
+
+    def fetch_flags(self, uids: list[int]) -> list[tuple[int, frozenset, str]]:
+        """(UID, 플래그, Message-ID) — 본문은 받지 않는다"""
+        if not uids:
+            return []
+        data = self._ok(*self._m.uid('FETCH', ','.join(str(u) for u in uids), _FLAGS_ITEMS), 'FETCH')
+        return [(f.uid, f.flags, message_id_of(f.raw)) for f in parse_fetch_response(data)]
 
     def logout(self) -> None:
         try:

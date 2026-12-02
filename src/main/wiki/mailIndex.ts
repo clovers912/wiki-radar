@@ -253,6 +253,10 @@ export function parseMailHead(rel: string, headText: string, complete = true): O
   if (references.length > 0) entry.references = [...new Set(references)].slice(0, 50);
   const ingested = mailTextField(data.ingested);
   if (ingested) entry.ingested = ingested;
+  const imapFolder = mailTextField(data.imap_folder);
+  if (imapFolder && imapFolder.length <= 300) entry.imapFolder = imapFolder;
+  const seen = mailTextField(data.seen)?.toLowerCase();
+  if (seen === 'true' || seen === 'false') entry.serverSeen = seen === 'true';
   if (problem) entry.problem = problem;
   return entry;
 }
@@ -611,10 +615,11 @@ export async function buildMailIndex(opts: BuildMailIndexOptions): Promise<MailI
 // ---- 캐시 파일 -------------------------------------------------------------------------------
 
 export const MAIL_INDEX_FILE = 'mail-index.json';
-export const MAIL_INDEX_VERSION = 1;
+// 2: imap_folder·seen 을 읽기 시작(2026-12-02) — 옛 캐시는 버리고 다시 읽는다
+export const MAIL_INDEX_VERSION = 2;
 
 export interface MailIndexCacheFile {
-  version: 1;
+  version: 2;
   wikiRoot: string;
   builtAt: string;
   entries: MailIndexEntry[];
@@ -633,10 +638,11 @@ function toCacheEntry(raw: unknown): MailIndexEntry | null {
   for (const k of ['subject', 'from', 'fromName', 'folder', 'threadKey'] as const) if (typeof r[k] !== 'string') return null;
   for (const k of ['suspicious', 'muted', 'mine'] as const) if (typeof r[k] !== 'boolean') return null;
   if (!isStrArray(r.to)) return null;
-  for (const k of ['date', 'fromAddr', 'messageId', 'uidl', 'inReplyTo', 'problem', 'ingested'] as const) {
+  for (const k of ['date', 'fromAddr', 'messageId', 'uidl', 'inReplyTo', 'problem', 'ingested', 'imapFolder'] as const) {
     if (r[k] !== undefined && typeof r[k] !== 'string') return null;
   }
   if (r.references !== undefined && !isStrArray(r.references)) return null;
+  if (r.serverSeen !== undefined && typeof r.serverSeen !== 'boolean') return null;
   return raw as MailIndexEntry;
 }
 
@@ -658,5 +664,5 @@ export function loadMailIndexCache(file: string, wikiRoot: string): MailIndexEnt
 }
 
 export function mailIndexCacheOf(wikiRoot: string, files: readonly MailIndexEntry[], builtAt: Date): MailIndexCacheFile {
-  return { version: 1, wikiRoot: path.resolve(wikiRoot), builtAt: builtAt.toISOString(), entries: [...files] };
+  return { version: MAIL_INDEX_VERSION, wikiRoot: path.resolve(wikiRoot), builtAt: builtAt.toISOString(), entries: [...files] };
 }

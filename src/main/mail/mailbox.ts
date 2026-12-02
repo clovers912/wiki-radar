@@ -39,6 +39,7 @@ import {
 } from '../wiki/mailIndex';
 import { computeMailLinks, type MailLinkInfo, type MailLinksResult } from './mailLinks';
 import { MailStateStore, mailFlags, type MailFlags, type MailMark } from './mailState';
+import { compareFolderLabels, folderLabel, type ServerFlags } from './serverFlags';
 
 /** 감시 이벤트를 모으는 시간 */
 export const MAIL_WATCH_DEBOUNCE_MS = 2_000;
@@ -87,6 +88,8 @@ export interface MailboxServiceDeps {
   warn?: (message: string) => void;
   /** 시험용 파일 시스템 */
   fs?: MailFs;
+  /** 메일 수집기의 서버 읽음 상태·메일함 스냅숏(포크). 없으면 앱 안 읽음 규칙·옛 분류 그대로 */
+  serverFlags?: () => ServerFlags | null;
   /** 로컬 LLM 이 회신 필요로 추정한 메일 키(2.16 — 목록 칩). 없으면 칩 없음 */
   aiReplyKeys?: () => ReadonlySet<MailKey>;
   /** raw/mail 감시 시작(기본 startWikiWatcher — 루트가 없으면 retryMs 마다 다시 붙는다) */
@@ -183,6 +186,8 @@ export class MailboxService {
   private cacheTimer: NodeJS.Timeout | null = null;
   private cacheDirty = false;
   private lastEmitted = '';
+  /** 지금 보기를 만들 때 쓴 서버 스냅숏 시각('' = 없음) */
+  private viewServerAt = '';
   private lastProgressEmit = 0;
 
   constructor(deps: MailboxServiceDeps) {
@@ -430,6 +435,10 @@ export class MailboxService {
         }
       } else if (wasUnavailable) {
         this.revision++;
+      } else if ((this.serverSnapshot()?.at ?? '') !== this.viewServerAt) {
+        // 메일 파일은 그대로인데 수집기가 서버 읽음 상태를 새로 썼다 — 보기만 다시
+        this.view = this.buildView();
+        this.revision++;
       }
       this.state.ensureSaved();
       this.emit();
@@ -588,20 +597,47 @@ export class MailboxService {
     }
   }
 
+  /** 지금 서버 스냅숏(못 읽으면 null) */
+  private serverSnapshot(): ServerFlags | null {
+    try {
+      return this.deps.serverFlags?.() ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * 메일함 이름 — 그룹웨어 폴더(서버 스냅숏의 지금 폴더 → 받을 때 폴더). 둘 다 없으면 옛 분류(보낸 사람 회사).
+   * 서버에서 다른 폴더로 옮긴 메일은 스냅숏의 새 폴더를 따른다
+   */
+  private shownFolder(e: MailIndexEntry, snap: ServerFlags | null): string {
+    const now = snap?.byKey.get(e.key)?.folders;
+    if (now && now.length > 0) return folderLabel(e.imapFolder && now.includes(e.imapFolder) ? e.imapFolder : now[0]);
+    return e.imapFolder ? folderLabel(e.imapFolder) : e.folder;
+  }
+
   private buildView(): View {
     const entries = this.entries ?? [];
     const baseline = this.state.baselineMs();
+    const snap = this.serverSnapshot();
+    this.viewServerAt = snap?.at ?? '';
     const flags = new Map<MailKey, MailFlags>();
-    for (const e of entries) flags.set(e.key, mailFlags(e, this.state.mark(e.key), baseline));
+    for (const e of entries) {
+      const server = snap ? { sinceMs: snap.sinceMs, ...(snap.byKey.has(e.key) ? { seen: snap.byKey.get(e.key)!.seen } : {}) } : undefined;
+      flags.set(e.key, mailFlags(e, this.state.mark(e.key), baseline, server));
+    }
+    const shown = new Map<MailKey, string>();
+    for (const e of entries) shown.set(e.key, this.shownFolder(e, snap));
 
     const folderMap = new Map<string, MailFolderCount>();
     let latestMs = 0;
     let latestDate: string | undefined;
     for (const e of entries) {
-      const f = folderMap.get(e.folder) ?? { name: e.folder, count: 0, unread: 0 };
+      const name = shown.get(e.key) ?? e.folder;
+      const f = folderMap.get(name) ?? { name, count: 0, unread: 0 };
       f.count++;
       if (flags.get(e.key)?.unread) f.unread++;
-      folderMap.set(e.folder, f);
+      folderMap.set(name, f);
       if (e.dateMs > latestMs) {
         latestMs = e.dateMs;
         latestDate = e.date;
@@ -635,7 +671,7 @@ export class MailboxService {
         hasAttachments: mails.some((m) => m.attachments > 0),
         suspicious: mails.some((m) => m.suspicious),
         muted: mails.every((m) => m.muted),
-        folders: [...th.folders],
+        folders: [...new Set(mails.map((m) => shown.get(m.key) ?? m.folder))],
         latestKey: latest.key,
         links: { ...(this.links.rowLinks.get(th.id) ?? { tasks: 0 }) },
       };
@@ -648,8 +684,8 @@ export class MailboxService {
       if (row.unread) unread++;
       if (row.replyNeeded) replyNeeded++;
       const hay: string[] = [];
-      for (const m of mails) hay.push(m.subject, m.fromName, m.from, m.folder);
-      threads.push({ thread: th, row, haystack: normSearch(hay.join('\n')), folders: new Set(th.folders) });
+      for (const m of mails) hay.push(m.subject, m.fromName, m.from, shown.get(m.key) ?? m.folder);
+      threads.push({ thread: th, row, haystack: normSearch(hay.join('\n')), folders: new Set(row.folders) });
     }
     threads.sort((a, b) => b.row.latestMs - a.row.latestMs || compareCodeUnits(a.row.id, b.row.id));
 
@@ -661,7 +697,8 @@ export class MailboxService {
       .slice(0, MAIL_TOP_ROWS)
       .map((t) => structuredClone(t.row));
 
-    const folderCounts = [...folderMap.values()].sort((a, b) => b.count - a.count || compareCodeUnits(a.name, b.name));
+    // 그룹웨어 순서(받은편지함 → 그 아래 → 보낸편지함 → 옛 분류)
+    const folderCounts = [...folderMap.values()].sort((a, b) => compareFolderLabels(a.name, b.name) || compareCodeUnits(a.name, b.name));
     const view: View = { threads, byId: new Map(threads.map((t) => [t.row.id, t])), flags, folderCounts, unread, replyNeeded, top };
     if (latestDate) view.latestDate = latestDate;
     return view;
@@ -781,7 +818,7 @@ export class MailboxService {
           to: [...e.to],
           ccCount: e.ccCount,
           subject: e.subject,
-          folder: e.folder,
+          folder: this.shownFolder(e, this.serverSnapshot()),
           attachments: e.attachments,
           suspicious: e.suspicious,
           mine: e.mine,

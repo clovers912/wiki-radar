@@ -58,6 +58,7 @@ class ClientCommandTest(_ClientCommandTestBase):
         c.examine('INBOX')
         c.search_since(date(2026, 1, 1))
         c.fetch([1])
+        c.fetch_flags([1])
         c.logout()
         names = {call[0] for call in self.m.method_calls}
         self.assertFalse(names & {'store', 'copy', 'move', 'expunge', 'create', 'delete', 'rename', 'append', 'close'}, names)
@@ -66,7 +67,15 @@ class ClientCommandTest(_ClientCommandTestBase):
 
     def test_public_surface(self):
         public = {n for n in dir(ImapClient) if not n.startswith('_')}
-        self.assertEqual(public, {'list_folders', 'examine', 'search_since', 'search_after', 'fetch', 'logout'})
+        self.assertEqual(public, {'list_folders', 'examine', 'search_since', 'search_after', 'fetch', 'fetch_flags', 'logout'})
+
+    def test_fetch_flags_peeks_header_only(self):
+        c = self.make()
+        self.m.uid.return_value = ('OK', [(b'1 (UID 7 FLAGS (\\Seen) BODY[HEADER.FIELDS (MESSAGE-ID)] {20}', b'Message-ID: <a@x>\r\n\r\n'), b')'])
+        self.assertEqual(c.fetch_flags([7]), [(7, frozenset({'\\seen'}), '<a@x>')])
+        items = self.m.uid.call_args.args[2]
+        self.assertIn('BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)]', items)
+        self.assertNotIn('BODY[', items)
 
 
 class ParseFetchTest(unittest.TestCase):

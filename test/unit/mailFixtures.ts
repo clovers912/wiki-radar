@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 export interface FakeMail {
+  imapFolder?: string;
+  seen?: boolean;
   subject?: string;
   from?: string;
   to?: string[];
@@ -47,6 +49,8 @@ export function mailText(m: FakeMail): string {
     if (m.references) lines.push('references:', ...m.references.map((t) => `  - ${q(t)}`));
     lines.push(`attachments: ${m.attachments ?? 0}`);
     lines.push(`folder: ${q(m.folder ?? '가상상사')}`);
+    if (m.imapFolder !== undefined) lines.push(`imap_folder: ${q(m.imapFolder)}`);
+    if (m.seen !== undefined) lines.push(`seen: ${m.seen ? 'true' : 'false'}`);
     lines.push(`ingested: ${m.ingested ?? '2026-09-16'}`);
     lines.push('contributors: [홍길동]', 'tags: [mail]', '# access: 미부여');
     if (m.replyTo) lines.push(`reply_to: ${q(m.replyTo)}`);

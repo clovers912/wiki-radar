@@ -99,6 +99,7 @@ import { startContextWatcher } from './contextWatcher';
 import { KnowledgeService } from './knowledge';
 import { CalendarService, checkCalendarUrl, nextCalendarHop } from './calendar/service';
 import { MineService, mineDataDir } from './mine/service';
+import { SERVER_FLAGS_FILE, ServerFlagsReader } from './mail/serverFlags';
 import { MAIL_KEY_RE } from './wiki/checkbox';
 import { MIRROR_REL, mirrorRange, renderMirror, writeMirror } from './calendar/mirror';
 import { CALENDAR_ENABLED } from '../shared/fork';
@@ -519,7 +520,10 @@ function start(): void {
 
   /** 메일 분석기(2.16) — 아래에서 만든다. 목록 칩(회신 필요 추정)용 */
   let mailAnalyzerRef: MailAnalyzer | null = null;
+  // 메일 수집기의 서버 읽음 상태·메일함 스냅숏(읽기만) — 「안 읽음」·메일함을 그룹웨어와 맞춘다
+  const serverFlagsReader = new ServerFlagsReader(path.join(mineDataDir(process.env, testModeEnv ? dataDir : undefined), SERVER_FLAGS_FILE));
   mailbox = new MailboxService({
+    serverFlags: () => serverFlagsReader.current(),
     aiReplyKeys: () => mailAnalyzerRef?.store.replyKeys() ?? new Set(),
     wikiRoot: config.wikiRoot,
     dataDir,

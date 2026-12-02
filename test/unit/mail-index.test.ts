@@ -321,7 +321,7 @@ describe('캐시 파일', () => {
     expect(loadMailIndexCache(file, 'C:/other')).toEqual([]);
     fs.writeFileSync(file, '{ 깨짐');
     expect(loadMailIndexCache(file, 'C:/wiki')).toEqual([]);
-    fs.writeFileSync(file, JSON.stringify({ ...mailIndexCacheOf('C:/wiki', [e], new Date()), version: 2 }));
+    fs.writeFileSync(file, JSON.stringify({ ...mailIndexCacheOf('C:/wiki', [e], new Date()), version: 1 }));
     expect(loadMailIndexCache(file, 'C:/wiki')).toEqual([]);
   });
 });

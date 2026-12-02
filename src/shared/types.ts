@@ -444,6 +444,10 @@ export interface MailIndexEntry {
   problem?: string;
   /** frontmatter ingested(YYYY-MM-DD) — 같은 메일 두 파일 중 하나를 고를 때 */
   ingested?: string;
+  /** frontmatter imap_folder — 받을 때 그룹웨어 폴더(메일 수집기). 메일함 목록을 그룹웨어와 맞추는 데 쓴다 */
+  imapFolder?: string;
+  /** frontmatter seen — 받을 때 서버에서 읽은 메일이었는가(메일 수집기) */
+  serverSeen?: boolean;
 }
 
 /** 메일함을 쓸 수 있는가(§5-1) */

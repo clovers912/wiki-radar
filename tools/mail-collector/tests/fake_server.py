@@ -58,6 +58,13 @@ class FakeServer:
         return [Fetched(uid=u, flags=frozenset(f), internaldate=d, raw=r)
                 for u, f, d, r in self.boxes[self.current].messages if u in want]
 
+    def fetch_flags(self, uids: list[int]) -> list[tuple]:
+        from mailcollector.client import message_id_of
+        self.calls.append('fetch_flags')
+        want = set(uids)
+        return [(u, frozenset(x.lower() for x in f), message_id_of(r.split(b'\r\n\r\n', 1)[0]))
+                for u, f, d, r in self.boxes[self.current].messages if u in want]
+
     def logout(self) -> None:
         self.calls.append('logout')
         self.logged_out = True

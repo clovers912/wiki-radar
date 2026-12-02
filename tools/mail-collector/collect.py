@@ -19,6 +19,7 @@ from pathlib import Path
 
 from mailcollector import credential
 from mailcollector.client import ImapClient
+from mailcollector.flags import FLAGS_DAYS, FLAGS_NAME, snapshot as flags_snapshot, write_snapshot
 from mailcollector.judge import run_judge
 from mailcollector.run import RunResult, run
 
@@ -225,6 +226,18 @@ def main(argv=None, *, client_factory=ImapClient, stdin_isatty=None, today: date
         for f in result.folders:
             print(f'  {f.name}: 서버 {f.server_count}통 · 받을 것 {f.pending} · 새로 씀 {f.written} · 이미 있음 {f.skipped} · 실패 {f.failed}')
         summary = ' '.join(f'{f.name}:{f.server_count}/+{f.written}' for f in result.folders)
+        # 서버 읽음 상태·메일함 스냅숏(앱이 「안 읽음」·메일함을 그룹웨어와 맞춘다). 실패해도 수집은 성공으로 둔다
+        if not args.dry_run and hasattr(client, 'fetch_flags'):
+            try:
+                snap, swarn = flags_snapshot(client, today - timedelta(days=FLAGS_DAYS))
+                write_snapshot(ddir / FLAGS_NAME, snap)
+                for w in swarn:
+                    _append(logs / 'errors.log', f'{stamp} {w}')
+                summary += f' flags:{len(snap["mails"])}'
+            except (imaplib.IMAP4.error, OSError, ConnectionError, EOFError) as err:
+                _append(logs / 'errors.log', f'{stamp} 읽음 상태 스냅숏 실패 {type(err).__name__}: {err}')
+                print(f'경고: 읽음 상태를 맞추지 못했습니다({type(err).__name__}) — 지난 상태를 그대로 둡니다')
+                summary += ' flags:!'
         if args.judge:
             jcode, jsummary = _judge(vault, ddir, user, today, args.dry_run, frozenset(result.done_keys))
             code = max(code, jcode)

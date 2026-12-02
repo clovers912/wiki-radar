@@ -70,6 +70,8 @@ py -3 -X utf8 tools/mail-collector/collect.py [--vault <볼트>] [--since YYYY-M
 
 - 앱(`src/main/wiki/mail.ts` `summarizeMail`)이 이 파일에서 `subject`·`from`·`date`·`folder` 와 `## 본문` 다음 글을 읽는다. 수집기 테스트가 만든 표본 파일을 앱 단위 테스트가 그대로 읽어 확인한다.
 - `raw` 는 앱 색인의 제외 폴더라 메일 수가 늘어도 할 일 스냅샷·문서 색인이 무거워지지 않는다.
+- **서버 읽음 상태·메일함 스냅숏 `server-flags.json`** (2026-12-02 소유자 요청 「안 읽음·분류를 그룹웨어와 맞춰 달라」): 수집 뒤(`--dry-run` 이 아닐 때) 대상 폴더마다 최근 **30일** 메일의 `UID FETCH (FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])` 를 받아 데이터 폴더에 **통째로 새로 쓴다**(임시 파일 → 교체). 모양: `{version:1, at, since:'YYYY-MM-DD', folders:[…], mails:[{mid, folder, seen}]}`. PEEK 라 서버의 읽음 표시를 바꾸지 않고, 볼트에는 쓰지 않는다. 실패하면 경고·`errors.log` 만 남기고 지난 파일을 둔다(수집 종료 코드는 그대로).
+  - 앱(`src/main/mail/serverFlags.ts`)은 읽기만 한다. **안 읽음** = 앱에서 직접 한 표시(읽음·안 읽음으로) → 스냅숏의 서버 읽음 여부 → 기간 안인데 스냅숏에 없으면 받을 때의 `seen` → 기간보다 오래되면 읽음. **메일함** = 스냅숏의 지금 폴더(서버에서 옮기면 따라감) → 파일의 `imap_folder` → 옛 분류(`folder`). 이름은 `INBOX`→받은편지함, `INBOX/…`→그 아래 경로, `Sent`→보낸편지함. 앱에서 읽어도 서버는 바뀌지 않는다(한 방향).
 
 ## 10. 2단계 — 회신 대기 적재 (`--judge`)
 

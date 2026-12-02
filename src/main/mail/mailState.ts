@@ -55,10 +55,34 @@ export interface MailFlags {
  * 판정(§3-2). 미확인 = 내 사본·노이즈 추정·처리함이 아니고 (「미확인으로」 표시가 있거나 (읽음 표시가 없고 기준선 이후 메일)).
  * 회신 필요 = 표시가 있고 처리함이 아님. 처리함 = 표시가 있음.
  */
-export function mailFlags(entry: Pick<MailIndexEntry, 'mine' | 'muted' | 'dateMs'>, mark: MailMark | undefined, baselineMs: number): MailFlags {
+/** 서버 읽음 상태(메일 수집기 스냅숏) — 그 메일의 서버 상태(스냅숏에 있으면)와 스냅숏이 덮는 기간 */
+export interface ServerReadState {
+  /** 스냅숏에 이 메일이 있으면 서버에서 읽었는가 */
+  seen?: boolean;
+  /** 스냅숏이 덮는 첫 시각 — 이보다 오래된 메일은 읽은 것으로 본다 */
+  sinceMs: number;
+}
+
+/**
+ * 안 읽음 판정. 앱에서 직접 표시한 것(안 읽음으로 · 읽음)이 먼저다.
+ * 그다음 서버 스냅숏이 있으면 그룹웨어와 맞춘다(2026-12-02 소유자 요청): 스냅숏에 있으면 서버 읽음 여부,
+ * 기간 안인데 스냅숏에 없으면 받을 때의 서버 상태(frontmatter seen), 기간보다 오래되면 읽음.
+ * 스냅숏이 없으면 예전 규칙 — 기준 시각 이후 메일은 안 읽음.
+ */
+export function mailFlags(
+  entry: Pick<MailIndexEntry, 'mine' | 'muted' | 'dateMs' | 'serverSeen'>,
+  mark: MailMark | undefined,
+  baselineMs: number,
+  server?: ServerReadState,
+): MailFlags {
   const archived = !!mark?.archived;
-  const unread =
-    !entry.mine && !entry.muted && !archived && (!!mark?.unread || (!mark?.read && entry.dateMs >= baselineMs));
+  let base: boolean;
+  if (!server) base = entry.dateMs >= baselineMs;
+  else if (server.seen !== undefined) base = !server.seen;
+  else if (entry.dateMs < server.sinceMs) base = false;
+  else if (entry.serverSeen !== undefined) base = !entry.serverSeen;
+  else base = entry.dateMs >= baselineMs;
+  const unread = !entry.mine && !entry.muted && !archived && (!!mark?.unread || (!mark?.read && base));
   return { unread, replyNeeded: !!mark?.replyNeeded && !archived, archived };
 }
 
