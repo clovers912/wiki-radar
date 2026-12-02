@@ -97,6 +97,7 @@ import { ContextService } from './context';
 import { startContextWatcher } from './contextWatcher';
 import { KnowledgeService } from './knowledge';
 import { CalendarService, nextCalendarHop } from './calendar/service';
+import { MIRROR_REL, mirrorRange, renderMirror, writeMirror } from './calendar/mirror';
 import { CALENDAR_ENABLED } from '../shared/fork';
 import { CALENDAR_REFRESH_MINUTES } from '../shared/calendar';
 import { QueueStore } from './queue';
@@ -354,8 +355,26 @@ function start(): void {
         now: () => config.clock.now(),
         holidays: config.holidays,
         onChange: broadcastCalendar,
+        afterRefresh: () => updateCalendarMirror(),
       })
     : null;
+  // 위키 사본(_private/mgmt/달력.md): 받기를 마칠 때마다. 볼트가 없거나 두 주소 모두 없으면 쓰지 않는다
+  function updateCalendarMirror(): void {
+    if (!calendarService || wikiLocation.source === 'none') return;
+    const st = calendarService.status();
+    if (!st.work.set && !st.personal.set) {
+      calendarService.setMirrorProblem(undefined);
+      return;
+    }
+    const now = config.clock.now();
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    const ymd = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const range = mirrorRange(ymd);
+    const text = renderMirror(calendarService.view(range).events, range, `${ymd}T${pad(now.getHours())}:${pad(now.getMinutes())}`);
+    const r = writeMirror({ vaultRoot: config.wikiRoot, stateFile: path.join(dataDir, 'calendar', 'mirror-state.json'), text, now });
+    calendarService.setMirrorProblem(r.problem);
+    if (r.written) void wikiDocs?.noteOwnWrite('personal', [MIRROR_REL]).catch(() => undefined);
+  }
   if (calendarService) {
     void calendarService.refresh();
     calendarTimer = setInterval(() => void calendarService.refresh(), CALENDAR_REFRESH_MINUTES * 60_000);

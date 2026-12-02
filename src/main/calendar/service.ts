@@ -28,6 +28,8 @@ export interface CalendarDeps {
   /** config.holidays */
   holidays: Holiday[];
   onChange?(): void;
+  /** 받기를 마칠 때마다(성공·실패 무관) — 위키 사본 갱신용. 던져도 받기는 영향받지 않는다 */
+  afterRefresh?(): void;
 }
 
 /** 주소 검사. 문제가 있으면 한국어 문장(주소는 넣지 않는다), 없으면 null */
@@ -74,6 +76,7 @@ interface Mem { fetchedAt?: string; problem?: string }
 export class CalendarService {
   private readonly mem: Record<CalendarKind, Mem> = { work: {}, personal: {} };
   private running: Promise<void> | null = null;
+  private mirrorProblem: string | undefined;
 
   constructor(private readonly deps: CalendarDeps) {}
 
@@ -122,7 +125,14 @@ export class CalendarService {
       }
     }
     const holidays = this.deps.holidays.filter((h) => h.date >= range.from && h.date <= range.to);
-    return { events, status, holidays };
+    return this.mirrorProblem ? { events, status, holidays, mirrorProblem: this.mirrorProblem } : { events, status, holidays };
+  }
+
+  /** 위키 사본(달력.md) 쓰기의 문제 — 없으면 undefined. 바뀌면 화면에 알린다 */
+  setMirrorProblem(problem: string | undefined): void {
+    if (this.mirrorProblem === problem) return;
+    this.mirrorProblem = problem;
+    this.deps.onChange?.();
   }
 
   /** 두 주소를 받는다. 동시에 두 번 돌지 않는다 */
@@ -143,6 +153,11 @@ export class CalendarService {
       if (await this.fetchOne(kind, url)) changed = true;
     }
     if (changed) this.deps.onChange?.();
+    try {
+      this.deps.afterRefresh?.();
+    } catch (err) {
+      console.warn('[wiki-radar] 달력 사본 갱신 오류:', err instanceof Error ? err.message : String(err));
+    }
   }
 
   /** 상태가 바뀌었으면 참 */
