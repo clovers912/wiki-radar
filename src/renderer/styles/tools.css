@@ -1,0 +1,148 @@
+/* 업무딸깍 화면 · 설정 › 대시보드 (포크). 토큰은 tokens.css 의 킷 이름. 누르는 곳 44px, 글자 12px 이상. */
+.tools-page .tools-grid {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+}
+.tool-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+.tool-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+.tool-card-icon {
+  display: inline-flex;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--sky);
+  color: var(--sky-ink);
+  flex: none;
+}
+.tool-card[data-tint='butter'] .tool-card-icon { background: var(--butter); color: var(--butter-ink); }
+.tool-card[data-tint='peach'] .tool-card-icon { background: var(--peach); color: var(--peach-ink); }
+.tool-card[data-tint='lav'] .tool-card-icon { background: var(--lav); color: var(--lav-ink); }
+.tool-card[data-tint='mint'] .tool-card-icon { background: var(--mint); color: var(--mint-ink); }
+.tool-card[data-tint='rose'] .tool-card-icon { background: var(--rose); color: var(--rose-ink); }
+.tool-card-name {
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.tool-card-path {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-body);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tool-card-error { margin: 0; }
+.tools-btn,
+.dash-btn {
+  min-height: var(--hit);
+  min-width: var(--hit);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.tools-empty {
+  margin-top: 24px;
+  padding: 24px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14px;
+}
+.tools-empty p { margin: 0; }
+
+.dash-settings .dash-input { min-height: var(--hit); font-size: 14px; }
+.dash-chips {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dash-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px 0 12px;
+  min-height: var(--hit);
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--mint-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.dash-chip-x {
+  width: var(--hit);
+  height: var(--hit);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
+}
+.dash-chip-x:hover { background: var(--surface); }
+.dash-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-tools {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dash-tool {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.dash-tool-main { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 1 1 280px; min-width: 0; }
+.dash-tool-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dash-flip { transform: rotate(180deg); }
+.dash-danger { background: var(--rose-ink); color: #fff; }
+
+/* 업무딸깍 등록 안내(실행 정책) */
+.dash-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.5; }

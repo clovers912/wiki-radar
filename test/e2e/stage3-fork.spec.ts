@@ -16,6 +16,9 @@ import {
   type AppLogs,
   type WikiSandbox,
 } from './app';
+import { WIKI_MENU_ENABLED } from '../../src/shared/fork';
+
+test.skip(!WIKI_MENU_ENABLED, '위키 메뉴·반영 대기열은 숨긴 판(src/shared/fork.ts WIKI_MENU_ENABLED)');
 
 const TODAY = '2026-09-23';
 const WINDOW_TITLE = '한결케미칼 견적.xlsx';

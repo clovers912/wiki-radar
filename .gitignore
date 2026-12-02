@@ -99,3 +99,4 @@ playwright-report/
 
 # 파이썬(tools/mail-collector)
 __pycache__/
+.gstack/

@@ -43,7 +43,7 @@ export function MailInSettings({ today, notify, panelId, tabId, onDirty }: Secti
 
   return (
     <section className="sv-panel" role="tabpanel" id={panelId} aria-labelledby={tabId} data-testid="settings-mailIn">
-      <SectionHead hook={h} lead="Radar 가 회사 메일 서버에서 POP3 로 메일을 받아 옵니다. 서버의 메일은 지우지 않습니다." />
+      <SectionHead hook={h} lead="클로버가 회사 메일 서버에서 POP3 로 메일을 받아 옵니다. 서버의 메일은 지우지 않습니다." />
       {view && (
         <form className="sv-form" noValidate onSubmit={(e) => e.preventDefault()}>
           <div className="sv-row">

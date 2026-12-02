@@ -94,7 +94,7 @@ const VIEWS = [
 /** 기본으로 찍는 화면(voc-login 은 로그인 필요 상태가 따로 있어야 해서, 메일함 회신·VOC 등록은 고를 때만, 팀 변경은 --team 일 때만) */
 const DEFAULT_VIEWS = VIEWS.filter((v) => !['voc-login', 'mailbox-reply', 'mailbox-voc', 'mail-wiki', 'changes-team', 'settings', 'calendar'].includes(v));
 /** settings 화면에서 찍을 칸(순서대로) */
-const SETTINGS_SHOTS = ['check', 'wiki', 'calendar', 'mailIn', 'mailOut', 'ai', 'voc', 'info'];
+const SETTINGS_SHOTS = ['check', 'wiki', 'calendar', 'dashboard', 'mailIn', 'mailOut', 'ai', 'voc', 'info'];
 /** --sample-settings 의 가짜 POP3 비밀번호(가짜 서버 안에서만 쓴다 — 저장하지 않는다) */
 const SAMPLE_POP3_PASS = 'shot-pop3-pass';
 /** 팀 위키 시험 사본(test/e2e/app.ts 와 같다) — --team 은 이것을 임시 NAS 폴더에 복사한다 */
@@ -1156,6 +1156,27 @@ async function shootCalendar(full, opts, written) {
   await full.getByTestId('nav-calendar').click();
   await full.getByTestId('calendar-page').waitFor({ state: 'visible', timeout: 15_000 });
   await full.getByTestId('cal-event').first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined);
+  // 대시보드(포크 — 코지): 위 · 아래로 내린 모습 · 업무딸깍
+  await settle(full);
+  const top = path.join(opts.out, 'dashboard.png');
+  await full.screenshot({ path: top });
+  written.push(['대시보드', top]);
+  await full.getByTestId('dashboard-page').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await settle(full);
+  const bottom = path.join(opts.out, 'dashboard-bottom.png');
+  await full.screenshot({ path: bottom });
+  written.push(['대시보드(아래)', bottom]);
+  await full.getByTestId('dashboard-page').evaluate((el) => el.scrollTo(0, 0));
+  if (await full.getByTestId('nav-tools').count()) {
+    await full.getByTestId('nav-tools').click();
+    await full.getByTestId('tools-page').waitFor({ state: 'visible', timeout: 15_000 });
+    await settle(full);
+    const tp = path.join(opts.out, 'tools.png');
+    await full.screenshot({ path: tp });
+    written.push(['업무딸깍', tp]);
+    await full.getByTestId('nav-calendar').click();
+    await full.getByTestId('calendar-page').waitFor({ state: 'visible', timeout: 15_000 });
+  }
   const more = full.getByTestId('cal-more');
   const moreCount = await more.count();
   if (moreCount) await more.first().click();

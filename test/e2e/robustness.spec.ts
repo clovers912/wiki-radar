@@ -258,8 +258,8 @@ test('지난 공휴일 이름은 흐려지지 않아 대비 4.5:1 을 넘고, �
     expect(style.opacity).toBe('1');
     expect(style.anyOpacity).toBeNull();
     expect(style.text).toBe('개천절');
-    // 빗금의 두 색(#1B2936·#243446) 위에서 모두 4.5:1 이상
-    for (const stripe of ['#1b2936', '#243446']) {
+    // 빗금의 두 색(코지 --surface #FFFAF2 · --surface-2 #F1E8DA) 위에서 모두 4.5:1 이상
+    for (const stripe of ['#fffaf2', '#f1e8da']) {
       expect(contrastRatio(style.color, stripe), `${style.color} on ${stripe}`).toBeGreaterThanOrEqual(4.5);
     }
   }

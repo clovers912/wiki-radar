@@ -10,6 +10,7 @@
 // 위키(3a단계): 「들어오는 것」과 「남기기」 사이 「위키」 묶음 [검색] [변경](안 읽은 변경 수). 질의·출처·탭·고른 문서도 여기서 든다.
 // 풀스크린 어디서나 Ctrl+K → 검색 화면 + 검색 칸 초점(IME 조합 중·대화상자 안은 무시).
 // 달력(포크 — CALENDAR_ENABLED): 내비 맨 위 [달력]이 풀스크린의 첫 화면. 꺼져 있으면 지금 화면 그대로.
+import { CloverMark } from './full/calendar/CloverMark';
 import {
   useCallback,
   useEffect,
@@ -44,6 +45,7 @@ import {
   IconCalendar,
   IconChanges,
   IconChecklist,
+  IconClick,
   IconChevronDown,
   IconFolder,
   IconMail,
@@ -118,8 +120,9 @@ import type { TeamTaskFormProps } from './full/TeamTaskForm';
 import { INITIAL_TEAM_SELECTION, TeamTasksView, type TeamSelection } from './full/TeamTasksView';
 import { VocView, type VocTarget } from './full/VocView';
 import { FEATURES } from '../../shared/edition';
-import { CALENDAR_ENABLED } from '../../shared/fork';
+import { CALENDAR_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
 import { CalendarPage } from './full/calendar/CalendarPage';
+import { ToolsPage } from './full/ToolsPage';
 import { ChangesView, INITIAL_WIKI_CHANGES, type WikiChangesSelection } from './full/wiki/ChangesView';
 import { ContextView } from './full/ContextView';
 import { PendingView } from './full/PendingView';
@@ -134,7 +137,7 @@ interface Selection {
 }
 
 /** 내비로 고르는 화면 */
-type FullPage = 'calendar' | 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
+type FullPage = 'calendar' | 'tools' | 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
 /** 위키가 없을 때 할 일 대신 여는 화면(공개판은 VOC 가 없다 — src/shared/edition.ts) */
 const NO_WIKI_PAGE: FullPage = FEATURES.voc ? 'voc' : 'mail';
 /** 풀스크린 첫 화면 — 포크는 달력(설계 §5.3), 공개판은 할 일 */
@@ -207,9 +210,12 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
   const updated = snapshot ? formatClock(snapshot.generatedAt) : '';
   return (
     <nav className="fv-nav" aria-label="보기">
-      <div className="brand brand--nav">
-        <span className="brand-name">Radar</span>
-        <span className="brand-date">{formatLongDate(today)}</span>
+      <div className="brand-row brand-row--nav" data-testid="brand">
+        <CloverMark size={34} badge />
+        <div className="brand brand--nav">
+          <span className="brand-name">클로버</span>
+          <span className="brand-date">{formatLongDate(today)}</span>
+        </div>
       </div>
       <ul className="nav-list">
         {CALENDAR_ENABLED && (
@@ -222,7 +228,7 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
               onClick={() => onPage('calendar')}
             >
               <IconCalendar size={18} />
-              <span className="nav-item-label">달력</span>
+              <span className="nav-item-label">대시보드</span>
             </button>
           </li>
         )}
@@ -249,6 +255,20 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
             )}
           </button>
         </li>
+        {CALENDAR_ENABLED && (
+          <li>
+            <button
+              type="button"
+              className="nav-item"
+              data-testid="nav-tools"
+              aria-current={page === 'tools' ? 'page' : undefined}
+              onClick={() => onPage('tools')}
+            >
+              <IconClick size={18} />
+              <span className="nav-item-label">업무딸깍</span>
+            </button>
+          </li>
+        )}
       </ul>
       <p id="nav-group-incoming" className="nav-group-title" data-testid="nav-group-incoming">
         들어오는 것
@@ -395,6 +415,8 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
           </ul>
         </>
       )}
+      {WIKI_MENU_ENABLED && (
+      <>
       <p id="nav-group-record" className="nav-group-title" data-testid="nav-group-record">
         남기기
       </p>
@@ -416,6 +438,8 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
           </button>
         </li>
       </ul>
+      </>
+      )}
       <div className="nav-foot">
         {snapshot?.partial && <PartialNote />}
         {snapshot && snapshot.warnings.length > 0 && <Warnings warnings={snapshot.warnings} />}
@@ -1148,7 +1172,7 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
   }, []);
 
   // 앱 안 빠른 검색 Ctrl+K(§8-5): 검색 화면 + 검색 칸 초점·글자 전체 선택. 대화상자 안·IME 조합 중은 무시
-  const wikiSupported = wiki.supported;
+  const wikiSupported = wiki.supported && WIKI_MENU_ENABLED;
   useEffect(() => {
     if (!wikiSupported) return;
     const onKey = (e: KeyboardEvent): void => {
@@ -1294,9 +1318,9 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         queueCount={queue.items.length}
         voc={navVocInfo(voc.board)}
         mail={mailbox.supported ? navMailInfo(mailbox.summary) : undefined}
-        wiki={wiki.supported ? navWikiInfo(wiki.summary) : undefined}
+        wiki={wiki.supported && WIKI_MENU_ENABLED ? navWikiInfo(wiki.summary) : undefined}
         setup={setup.supported ? { problems: setupProblemCount(setup.status, voc.board), wikiMissing: noWiki } : undefined}
-        knowledge={knowledge.summary ? { pending: knowledge.summary.pending, context: contextInfo !== null } : undefined}
+        knowledge={knowledge.summary && WIKI_MENU_ENABLED ? { pending: knowledge.summary.pending, context: contextInfo !== null } : undefined}
         unavailable={unavailable}
         onPage={choosePage}
         onSidebar={toSidebar}
@@ -1310,6 +1334,8 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
             openMailTarget(key);
           }}
         />
+      ) : page === 'tools' && CALENDAR_ENABLED ? (
+        <ToolsPage onOpenSettings={() => openSettingsTab('dashboard')} />
       ) : page === 'setup' ? (
         <SettingsView
           tab={settingsTab}
@@ -1409,10 +1435,14 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
           onOpenSetup={() => choosePage('setup')}
           onOpenMailSettings={() => openSettingsTab('mailOut')}
           queueItems={queue.items}
-          onOpenQueue={() => {
-            setPage('queue');
-            setQueueFocus((n) => n + 1);
-          }}
+          onOpenQueue={
+            WIKI_MENU_ENABLED
+              ? () => {
+                  setPage('queue');
+                  setQueueFocus((n) => n + 1);
+                }
+              : undefined
+          }
           notify={notify}
         />
       ) : page === 'voc' ? (
@@ -1526,8 +1556,10 @@ function TitleBar({
   const tasksTitle = tasksTab === 'team' ? '팀 할 일' : tasksTab === 'mine' ? '내 할 일' : '할 일';
   const title =
     page === 'calendar'
-      ? '달력'
-      : page === 'mail'
+      ? '대시보드'
+      : page === 'tools'
+        ? '업무딸깍'
+        : page === 'mail'
       ? '메일'
       : page === 'voc'
         ? 'VOC'
@@ -1548,7 +1580,7 @@ function TitleBar({
     <header className="titlebar">
       <div className="titlebar-deco" aria-hidden="true">
         <span className="titlebar-mark" />
-        <span className="titlebar-app">Radar</span>
+        <span className="titlebar-app">클로버</span>
         <span className="titlebar-version" data-testid="app-version">v{__APP_VERSION__}</span>
         <span className="titlebar-sep">/</span>
         <span className="titlebar-page">{title}</span>

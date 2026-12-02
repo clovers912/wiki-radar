@@ -17,6 +17,9 @@ import {
   type AppLogs,
   type WikiSandbox,
 } from './app';
+import { WIKI_MENU_ENABLED } from '../../src/shared/fork';
+
+test.skip(!WIKI_MENU_ENABLED, '위키 메뉴·반영 대기열은 숨긴 판(src/shared/fork.ts WIKI_MENU_ENABLED)');
 
 const NOW = '2026-09-23T10:00';
 const HG_LATEST = 'raw/mail/한결케미칼/2026/2026-09-22_1442_EHS팀_RE RE 통영공장 CMS 인벤토리 사용량 확인 요청_c7d8e9.md';

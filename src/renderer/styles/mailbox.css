@@ -880,7 +880,7 @@ button.mb-thread-item:hover {
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .sb-mail-chip {
@@ -996,7 +996,7 @@ button.mb-thread-item:hover {
   cursor: pointer;
 }
 .mb-view-toggle .chip.is-on {
-  border-color: var(--amber, #f2b544);
+  border-color: var(--amber);
   color: var(--text-1);
 }
 .mb-html {
@@ -1014,7 +1014,7 @@ button.mb-thread-item:hover {
 }
 .mb-html-frame {
   width: 100%;
-  border: 1px solid var(--line, #2b3a4a);
+  border: 1px solid var(--line);
   border-radius: 6px;
   background: #fff;
 }
@@ -1025,7 +1025,7 @@ button.mb-thread-item:hover {
   flex-direction: column;
   gap: 6px;
   padding: 10px 12px;
-  border: 1px dashed var(--line, #2b3a4a);
+  border: 1px dashed var(--line);
   border-radius: 6px;
   font-size: var(--fs-13, 13px);
 }

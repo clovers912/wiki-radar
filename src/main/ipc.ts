@@ -105,7 +105,7 @@ import {
   type WritebackResult,
 } from './wiki/writeback';
 import { VOC_LINE_FIELD_BROKEN } from '../shared/voc';
-import { CALENDAR_ENABLED, requireReplyDraftEnabled } from '../shared/fork';
+import { CALENDAR_ENABLED, WIKI_MENU_ENABLED, requireReplyDraftEnabled, requireWikiMenuEnabled } from '../shared/fork';
 import type { NewQueueItem, QueueStore } from './queue';
 import { isReflectRunning, runReflect, stopActiveReflect, type ReflectHistory } from './reflect';
 import type { KnowledgeService } from './knowledge';
@@ -113,6 +113,8 @@ import { CALENDAR_KINDS, MAX_RANGE_DAYS, googleAddUrl, type CalendarKind, type C
 import { checkCalendarUrl, type CalendarService } from './calendar/service';
 import { checkAddInput } from './calendar/add';
 import { checkDismissKey, type MineService } from './mine/service';
+import { registerDashboardIpc, type DashboardIpcDeps } from './dashboard/ipc';
+import { DASHBOARD_IPC, type DashboardEventKind } from '../shared/dashboardIpc';
 import type { MineItem } from '../shared/calendar';
 import type { ContextService } from './context';
 import {
@@ -464,6 +466,11 @@ export function broadcastMailAnalysis(key: string): void {
 /** 메일 수집 상태(2.15단계 — 설정 › 메일 받기 칸) */
 export function broadcastMailCollect(status: MailCollectStatus): void {
   broadcast(IPC.mailCollect, status, '메일 수집 상태');
+}
+
+/** 대시보드 조각이 바뀜(주간 파일 · 설정 · 스터디 · 뉴스 · 인사) — 화면이 그 조각만 다시 읽는다 */
+export function broadcastDashboard(kind: DashboardEventKind): void {
+  broadcast(DASHBOARD_IPC.dashboardEvent, kind, '대시보드 변경');
 }
 
 /** 달력이 새로 받아졌거나 주소가 바뀜 — 화면이 getCalendar 로 다시 읽는다 */
@@ -878,8 +885,12 @@ export interface IpcDeps {
   // ---- 포크: 달력. 없으면 그 핸들러를 등록하지 않는다
   calendar?: Pick<CalendarService, 'view' | 'setUrl'>;
   mine?: Pick<MineService, 'list' | 'dismiss' | 'stale'>;
+  /** 포크: 대시보드(주간 할 일 · 업무딸깍 · 스터디 · 인사 · 뉴스). 없으면 그 핸들러를 등록하지 않는다 */
+  dashboard?: DashboardIpcDeps;
   /** 시험 모드면 루프백 http 주소도 허용(주소 검사용) */
   testMode?: boolean;
+  /** 위키 메뉴(반영 대기열) 켜짐. 없으면 WIKI_MENU_ENABLED — 시험이 덮어쓴다 */
+  wikiMenuEnabled?: boolean;
   context?: Pick<ContextService, 'current'>;
   // ---- 2단계
   /** 필드·로그·메모에 쓰는 오늘(YYYY-MM-DD) */
@@ -1235,6 +1246,8 @@ export function registerIpc(deps: IpcDeps): void {
     });
   }
 
+  if (deps.dashboard) registerDashboardIpc(handle as (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => void, deps.dashboard);
+
   // ---- 3단계(포크): 판단 대기함·맥락 리콜 -------------------------------------------------
   const { knowledge, context } = deps;
   if (knowledge) {
@@ -1243,6 +1256,7 @@ export function registerIpc(deps: IpcDeps): void {
     handle(IPC.getPending, (): PendingItem[] => knowledge.pending());
 
     handle(IPC.decidePending, (_event, id, decision): Promise<PendingItem[]> => {
+      requireWikiMenuEnabled(deps.wikiMenuEnabled ?? WIKI_MENU_ENABLED);
       const pendingId = requireString(id, 'id', MAX_PENDING_ID_LENGTH);
       if (typeof decision !== 'string') throw new Error('잘못된 요청입니다: decision 값이 문자열이 아닙니다');
       if (decision.length > MAX_NOTE_LENGTH) throw new Error(`결정 내용은 ${MAX_NOTE_LENGTH}자까지 쓸 수 있습니다`);
@@ -1466,7 +1480,8 @@ export function registerIpc(deps: IpcDeps): void {
 
     /** 위키 지식 반영 대기열에 넣는다. 실패하면 이유를 warnings 에 적고 undefined */
     const enqueue = (warnings: string[]): QueueItem | undefined => {
-      if (!input.reflect) return undefined;
+      // 위키 메뉴를 숨긴 PC(포크)는 대기열에 넣지 않는다 — 화면엔 입구가 없는데 뒤에서 쌓이지 않게
+      if (!input.reflect || !(deps.wikiMenuEnabled ?? WIKI_MENU_ENABLED)) return undefined;
       try {
         const queue = deps.queue();
         const queued = queue.add(queueItemOf(task, input, extra));
@@ -1549,6 +1564,7 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle(IPC.runReflect, (): ReflectRun => {
     refuseIfWikiNone();
+    requireWikiMenuEnabled(deps.wikiMenuEnabled ?? WIKI_MENU_ENABLED);
     return deps.reflect.start();
   });
 
@@ -2195,6 +2211,7 @@ export function registerIpc(deps: IpcDeps): void {
     // 2.14: [위키에 반영] — 저장과 같은 직렬 큐 안에서 반영 대기열에 kind mail 항목 하나(위키에는 쓰지 않는다).
     // 경로는 받지 않는다 — 키로 찾는다. 피싱 의심은 여기서도 막는다. 오류 문장에 본문을 넣지 않는다
     handle(IPC.queueMailForWiki, (_event, raw): Promise<QueueMailResult> => {
+      requireWikiMenuEnabled(deps.wikiMenuEnabled ?? WIKI_MENU_ENABLED);
       refuseIfWikiNone();
       const input = requireQueueMailInput(raw);
       return serialSave(() => {

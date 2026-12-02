@@ -21,7 +21,7 @@ export function getRadar(): RadarAPI | null {
   return api && typeof api === 'object' ? api : null;
 }
 
-export const NO_BRIDGE_MESSAGE = '앱 연결(window.radar)을 찾지 못했습니다. Radar 창 안에서 열어 주세요.';
+export const NO_BRIDGE_MESSAGE = '앱 연결(window.radar)을 찾지 못했습니다. 클로버 창 안에서 열어 주세요.';
 
 /**
  * 풀스크린을 열 때 할 일 대신 "반영 대기" 화면을 보이라는 표시. setMode('full', FOCUS_QUEUE_VIEW) 로 보낸다.

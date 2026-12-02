@@ -371,7 +371,7 @@ function MailSettingsPanel({ reply, locked }: { reply: ReplyBinding; locked: boo
               나에게 숨은참조
             </span>
             <span id="mail-settings-bcc-desc" className="check-card-desc">
-              보낸 메일 사본을 내 메일함으로도 받습니다. Radar 에서 보낸 메일은 이것과 상관없이 메일함 「보낸 편지함」에 본문·첨부까지 남습니다.
+              보낸 메일 사본을 내 메일함으로도 받습니다. 클로버에서 보낸 메일은 이것과 상관없이 메일함 「보낸 편지함」에 본문·첨부까지 남습니다.
             </span>
           </span>
         </label>

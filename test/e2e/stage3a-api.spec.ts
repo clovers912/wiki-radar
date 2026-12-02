@@ -8,6 +8,9 @@ import path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import type { WikiDocsSummary } from '../../src/shared/types';
 import { FIXTURE_TEAM_WIKI, FIXTURE_WIKI, closeApp, createWikiSandbox, launchApp, treeDigest, watchLogs, windowByMode, type AppLogs, type WikiSandbox } from './app';
+import { WIKI_MENU_ENABLED } from '../../src/shared/fork';
+
+test.skip(!WIKI_MENU_ENABLED, '위키 메뉴·반영 대기열은 숨긴 판(src/shared/fork.ts WIKI_MENU_ENABLED)');
 
 const NOW = '2026-09-23T10:00';
 const BOUNDARY = 'wiki/topics/dev/배치 마감 경계 조건.md';

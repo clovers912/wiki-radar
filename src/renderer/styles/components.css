@@ -1,6 +1,16 @@
 /* 두 모드가 함께 쓰는 조각: 머리글, 주간 트랙, 구간 머리, 할 일 줄, 칩, 버튼, 상태 문구 */
 
 /* ── 머리글 ── */
+/* 이름 왼쪽 세잎클로버 표지(킷 #clover-badge) */
+.brand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-row .clover-mark { flex: none; }
+
 .brand {
   display: flex;
   flex-direction: column;
@@ -111,9 +121,10 @@
 
 .track-holiday {
   max-width: 100%;
-  padding: 0 2px;
+  padding: 0 1px;
   overflow: hidden;
-  font-size: var(--fs-11);
+  font-size: 11px;
+  letter-spacing: -0.03em;
   line-height: 1.2;
   color: var(--text-2);
   text-overflow: ellipsis;
@@ -306,7 +317,7 @@
   white-space: nowrap;
 }
 
-/* 선택 바탕(#223345) 위에서도 4.5:1 을 지키도록 흐린 글자를 한 단계 밝힌다 */
+/* 선택 바탕 위에서도 4.5:1 을 지키도록 흐린 글자를 한 단계 밝힌다 */
 .row.is-selected .strip-sub,
 .row.is-selected .strip--none .strip-top {
   color: var(--text-2);
@@ -619,7 +630,7 @@
   background: var(--selected);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  box-shadow: var(--shadow-pop);
   font-size: var(--fs-12-5);
   color: var(--text);
 }
@@ -698,7 +709,7 @@
 
 /* 라디오 동그라미가 작아 초점 외곽선을 칸 전체에 그린다 */
 .radio-card:has(input:focus-visible) {
-  outline: 2px solid var(--cyan);
+  outline: 2.5px solid var(--clover-deep);
   outline-offset: 2px;
 }
 
@@ -916,12 +927,12 @@
   background: var(--panel);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
+  box-shadow: var(--shadow-pop);
   color: var(--text);
 }
 
 .dialog::backdrop {
-  background: rgb(5 10 15 / 0.62);
+  background: var(--scrim);
 }
 
 .dialog-inner {
@@ -989,8 +1000,8 @@
   margin-right: 6px;
   padding: 0 5px;
   vertical-align: 1px;
-  background: rgba(92, 200, 220, 0.12);
-  border: 1px solid rgba(92, 200, 220, 0.35);
+  background: rgba(79, 154, 115, 0.14);
+  border: 1px solid rgba(79, 154, 115, 0.4);
   border-radius: var(--radius-xs);
   font-size: var(--fs-11);
   font-weight: 600;

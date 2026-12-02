@@ -56,7 +56,7 @@ export const MAIL_SUSPICIOUS_TEXT = '피싱 의심 — 링크·첨부를 열지 
 /** 메일함 상태별 이유(main 이 보낸 problem 이 없을 때) */
 const STATE_REASON: Record<Exclude<MailboxState, 'ready' | 'indexing'>, string> = {
   noWiki: '개인 위키가 없어 메일을 읽을 수 없습니다',
-  noMailDir: '아직 받은 메일이 없습니다 — 설정 › 메일 받기에서 계정을 넣으면 Radar 가 메일을 받아 옵니다',
+  noMailDir: '아직 받은 메일이 없습니다 — 설정 › 메일 받기에서 계정을 넣으면 클로버가 메일을 받아 옵니다',
   error: '메일함 색인을 만들지 못했습니다',
 };
 

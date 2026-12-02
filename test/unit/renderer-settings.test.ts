@@ -175,7 +175,7 @@ describe('점검 줄 → 칸 점·[고치기]', () => {
   // 공개판(src/shared/edition.ts)에서 가린 기능
   it.skipIf(!FEATURES.voc)('칸 목록 9칸 순서·포커스 표시', () => {
     // 달력 칸은 포크 전용(src/shared/fork.ts)
-    expect(L.SETTINGS_TAB_LIST.map((t) => t.label)).toEqual(['점검', '나', '위키', ...(CALENDAR_ENABLED ? ['달력'] : []), '메일 받기', '메일 보내기', 'AI', 'VOC', '알림', '정보']);
+    expect(L.SETTINGS_TAB_LIST.map((t) => t.label)).toEqual(['점검', '나', '위키', ...(CALENDAR_ENABLED ? ['달력', '대시보드'] : []), '메일 받기', '메일 보내기', 'AI', 'VOC', '알림', '정보']);
     expect(L.SETTINGS_TAB_LIST.map((t) => t.testid)[0]).toBe('settings-tab-check');
     expect(parseSettingsFocus('view:settings:ai')).toBe('ai');
     expect(parseSettingsFocus('view:settings:nope')).toBeNull();

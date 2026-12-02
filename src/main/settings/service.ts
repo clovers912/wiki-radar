@@ -635,7 +635,7 @@ export class SettingsService {
   setupLines(): SettingsSetupLines {
     const input = this.resolveInput();
     const pop = resolvePop3Account(input);
-    const mailIn: SetupLine = pop.ok ? { state: 'ok', text: '설정됨 — Radar 가 받는 주기마다 메일을 받습니다' } : { state: 'warn', text: `서버·계정을 넣으세요(${pop.problem})` };
+    const mailIn: SetupLine = pop.ok ? { state: 'ok', text: '설정됨 — 클로버가 받는 주기마다 메일을 받습니다' } : { state: 'warn', text: `서버·계정을 넣으세요(${pop.problem})` };
     const ai = resolveAi(input);
     const llm = resolveLlm(input);
     let aiLine: SetupLine;

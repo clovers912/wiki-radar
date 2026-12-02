@@ -12,6 +12,7 @@ import {
   type ReactElement,
   type SetStateAction,
 } from 'react';
+import { WIKI_MENU_ENABLED } from '../../../../shared/fork';
 import type {
   CreateMailTaskOutput,
   MailboxSummary,
@@ -320,7 +321,8 @@ export function MailboxView(props: MailboxViewProps): ReactElement {
   const taskBlocked = mailTaskBlock({ personalMissing: props.personalMissing, supported: taskSupported, detail, mail });
 
   // ── [위키에 반영](2.14 §8) — 옛 preload 면 버튼을 숨긴다 ──
-  const wikiSupported = mailWikiSupported(getRadar());
+  // 포크: 위키 메뉴를 숨긴 PC 는 [위키에 반영]도 숨긴다
+  const wikiSupported = WIKI_MENU_ENABLED && mailWikiSupported(getRadar());
   const wikiState = mailWikiState(mail);
   const mailboxReady = state === 'ready' || state === 'error';
   const wikiBlocked = mailWikiBlock({

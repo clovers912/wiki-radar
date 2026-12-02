@@ -972,7 +972,7 @@
 }
 
 .vv-thumb:focus-visible img {
-  outline: 2px solid var(--cyan);
+  outline: 2.5px solid var(--clover-deep);
   outline-offset: 2px;
 }
 

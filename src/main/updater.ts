@@ -82,7 +82,7 @@ export function startAutoUpdate({ log, onBeforeQuitForUpdate, feed }: UpdaterOpt
     void dialog
       .showMessageBox({
         type: 'info',
-        title: 'Radar 업데이트',
+        title: '클로버 업데이트',
         message: `새 버전${releaseName ? ` ${releaseName}` : ''}을 받았습니다.`,
         detail: `지금 버전: ${app.getVersion()}\n다시 시작하면 적용됩니다. "나중에"를 고르면 다음에 앱을 켤 때 적용됩니다.`,
         buttons: ['지금 다시 시작', '나중에'],

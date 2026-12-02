@@ -99,7 +99,7 @@ export function shellViewOf(input: ShellInput): ShellView {
   if (problems.length === 1) parts.push(problems[0]);
   else if (problems.length > 1) parts.push(`문제 ${problems.length}`);
   if (inbox?.held) parts.push('보류 중');
-  let tooltip = parts.length > 0 ? ['Radar', ...parts].join(' · ') : 'Radar — 급한 것 없음';
+  let tooltip = parts.length > 0 ? ['클로버', ...parts].join(' · ') : '클로버 — 급한 것 없음';
   if (tooltip.length > TOOLTIP_MAX) tooltip = tooltip.slice(0, TOOLTIP_MAX - 1) + '…';
 
   const unread = inbox?.unread ?? 0;

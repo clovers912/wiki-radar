@@ -13,6 +13,7 @@ import { SETTINGS_TAB_LIST, tabDots, type SettingsTab } from '../../lib/settings
 import { teamSyncSummary } from '../../lib/teamSync';
 import { AiSettings } from './settings/AiSettings';
 import { CalendarSettings } from './settings/CalendarSettings';
+import { DashboardSettings } from './settings/DashboardSettings';
 import { InfoSettings } from './settings/InfoSettings';
 import { MailInSettings } from './settings/MailInSettings';
 import { MailOutSettings } from './settings/MailOutSettings';
@@ -138,6 +139,8 @@ export function SettingsView({
         return <WikiSettings {...common} setup={setup} teamSync={teamSync} />;
       case 'calendar':
         return <CalendarSettings {...common} />;
+      case 'dashboard':
+        return <DashboardSettings notify={notify} panelId={panelId('dashboard')} tabId={tabId('dashboard')} onDirty={onDirty} />;
       case 'mailIn':
         return <MailInSettings {...common} />;
       case 'mailOut':

@@ -117,7 +117,7 @@ export function InfoSettings({ today, notify, panelId, tabId, onDirty }: Section
       <dl className="sv-dl" data-testid="sv-info-version">
         <dt>버전</dt>
         <dd>
-          Radar {info?.version ?? '…'} {info && <span className="sv-muted">· {INSTALL_LABEL[info.install] ?? info.install}</span>}
+          클로버 {info?.version ?? '…'} {info && <span className="sv-muted">· {INSTALL_LABEL[info.install] ?? info.install}</span>}
         </dd>
         <dt>구성</dt>
         <dd className="sv-muted">{info ? `Electron ${info.electron} · Chrome ${info.chrome} · Node ${info.node} · ${info.os}` : '…'}</dd>

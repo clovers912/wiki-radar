@@ -88,6 +88,7 @@ import {
   broadcastContext,
   broadcastKnowledge,
   broadcastCalendar,
+  broadcastDashboard,
   broadcastQueue,
   registerIpc,
   type WindowControl,
@@ -101,6 +102,15 @@ import { MineService, mineDataDir } from './mine/service';
 import { MAIL_KEY_RE } from './wiki/checkbox';
 import { MIRROR_REL, mirrorRange, renderMirror, writeMirror } from './calendar/mirror';
 import { CALENDAR_ENABLED } from '../shared/fork';
+import { DashboardStore, FORK_SEED } from './dashboard/store';
+import { launchTool } from './dashboard/tools';
+import { TOOL_EXTS } from '../shared/dashboard';
+import { WeeklyService } from './weekly/service';
+import { weekOf } from '../shared/weekly';
+import { StudyService } from './study/service';
+import { NewsService, nextNewsHop } from './news/service';
+import { WeatherService } from './weather/service';
+import { spawn } from 'node:child_process';
 import { CALENDAR_REFRESH_MINUTES } from '../shared/calendar';
 import { QueueStore } from './queue';
 import { ReflectHistory } from './reflect';
@@ -370,6 +380,49 @@ function start(): void {
         mailKeyOf: (ref) => (MAIL_KEY_RE.test(ref) ? ref : mailbox?.entryOfPath(ref)?.key),
       })
     : null;
+  // ---- 대시보드(포크 — 설계 2026-12-02): 주간 할 일 · 설정 · 스터디 · 인사(날씨) · 뉴스
+  const dashboardStore = CALENDAR_ENABLED
+    ? new DashboardStore(
+        path.join(dataDir, 'dashboard.json'),
+        // 시험 모드: 실제 스터디 폴더·툴을 시드로 넣지 않는다
+        testModeEnv ? { ...FORK_SEED, studyDir: process.env.WIKI_RADAR_STUDY_DIR ?? '', tools: [] } : FORK_SEED,
+      )
+    : null;
+  const firstToday = dashboardStore ? dashboardStore.markLaunch(getToday()) : true;
+  const weeklyService = CALENDAR_ENABLED
+    ? new WeeklyService({ vaultRoot: config.wikiRoot, stateFile: path.join(dataDir, 'weekly-state.json'), today: getToday, now: () => config.clock.now() })
+    : null;
+  const studyService = dashboardStore
+    ? new StudyService({ dir: () => dashboardStore.get().studyDir, onChange: () => broadcastDashboard('study') })
+    : null;
+  studyService?.watch();
+  const newsService = dashboardStore
+    ? new NewsService({
+        keywords: () => dashboardStore.get().newsKeywords,
+        fetchText: (url) => fetchLimited(url, { maxBytes: 2 * 1024 * 1024, follow: nextNewsHop }),
+        cacheFile: path.join(dataDir, 'news-cache.json'),
+        now: () => new Date(),
+        onChange: () => broadcastDashboard('news'),
+      })
+    : null;
+  const weatherService = dashboardStore
+    ? new WeatherService({
+        fetchText: (url) => fetchLimited(url, { maxBytes: 256 * 1024, follow: () => null }),
+        cacheFile: path.join(dataDir, 'weather-cache.json'),
+        now: () => new Date(),
+        onChange: () => broadcastDashboard('greeting'),
+      })
+    : null;
+  let dashboardTimer: NodeJS.Timeout | null = null;
+  if (newsService && weatherService) {
+    void newsService.refresh();
+    void weatherService.refresh();
+    dashboardTimer = setInterval(() => {
+      void newsService.refresh();
+      void weatherService.refresh();
+    }, 60 * 60_000);
+  }
+
   // 위키 사본(_private/mgmt/달력.md): 받기를 마칠 때마다. 볼트가 없거나 두 주소 모두 없으면 쓰지 않는다
   function updateCalendarMirror(): void {
     if (!calendarService) return;
@@ -761,7 +814,7 @@ function start(): void {
 
   function saveShellSettings(settings: ShellSettings): ShellSettings {
     appSettings.update({ shell: settings });
-    console.log(`${LOG} 설정 › 창 닫기 저장(${settings.closeAction === 'quit' ? 'Radar 끝내기' : '트레이로 숨기기'})`);
+    console.log(`${LOG} 설정 › 창 닫기 저장(${settings.closeAction === 'quit' ? '클로버 끝내기' : '트레이로 숨기기'})`);
     return shellSettings();
   }
 
@@ -825,6 +878,61 @@ function start(): void {
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.length > MAX) throw Object.assign(new Error('too large'), { code: 'TOO_LARGE' });
     return buf.toString('utf8');
+  }
+
+  /**
+   * 뉴스·날씨 받기(포크 — 바깥 요청 예외, requestPolicy.ts 머리말). https 만 · 10초 · 크기 상한.
+   * 리다이렉트는 follow 가 허락한 주소로만(최대 3번). 시험 모드는 바깥에 나가지 않는다. 오류에 주소를 싣지 않는다.
+   */
+  async function fetchLimited(url: string, opt: { maxBytes: number; follow: (current: string, location: string | null) => string | null }): Promise<string> {
+    if (testModeEnv) throw new Error('blocked');
+    let current = url;
+    const signal = AbortSignal.timeout(10_000);
+    for (let hop = 0; hop <= 3; hop++) {
+      if (!current.startsWith('https://')) throw new Error('blocked');
+      const res = await fetch(current, { signal, redirect: 'manual' });
+      if (res.status >= 300 && res.status < 400) {
+        await res.body?.cancel().catch(() => undefined);
+        const next = opt.follow(current, res.headers.get('location'));
+        if (!next) throw new Error('blocked redirect');
+        current = next;
+        continue;
+      }
+      if (res.status !== 200) {
+        await res.body?.cancel().catch(() => undefined);
+        throw new Error(`HTTP${res.status}`);
+      }
+      if (Number(res.headers.get('content-length') ?? '0') > opt.maxBytes) {
+        await res.body?.cancel().catch(() => undefined);
+        throw new Error('too large');
+      }
+      // 받는 도중에도 상한을 센다(content-length 가 없거나 틀린 응답)
+      const chunks: Buffer[] = [];
+      let total = 0;
+      const reader = res.body?.getReader();
+      if (!reader) return '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > opt.maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw new Error('too large');
+        }
+        chunks.push(Buffer.from(value));
+      }
+      return Buffer.concat(chunks).toString('utf8');
+    }
+    throw new Error('redirects');
+  }
+
+  /** 시험 모드: 실행·열기를 하지 않고 open-log.jsonl 에 적는다 */
+  function logOpenInTest(kind: string, target: string): boolean {
+    if (!testMode) return false;
+    const line = JSON.stringify({ at: localDateTimeString(config.clock.now()), kind, target });
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.appendFileSync(path.join(dataDir, 'open-log.jsonl'), line + '\n', 'utf8');
+    return true;
   }
 
   async function openExternalUrl(url: string, kind: 'external' | 'obsidian'): Promise<void> {
@@ -1118,7 +1226,7 @@ function start(): void {
   });
   const settings = settingsService;
 
-  // ---- 메일 수집(2.15단계) — Radar 가 POP3 로 받아 앱 데이터의 메일 보관소에 쌓는다 ----------------------
+  // ---- 메일 수집(2.15단계) — 클로버가 POP3 로 받아 앱 데이터의 메일 보관소에 쌓는다 ----------------------
   // 메일함·메일 읽기·회신 문맥은 「메일 기준 폴더」(보관소 또는 가져오기 전의 위키)를 읽는다. 서버의 메일은 지우지 않는다.
   const mailCollector = new MailCollector({
     dataDir,
@@ -1134,7 +1242,7 @@ function start(): void {
         ?.refresh()
         .then(() => mailAnalyzer.enqueueRecent())
         .catch(() => undefined),
-    // 숨은참조로 돌아온 내 사본: Radar 가 보내며 이미 남긴 메일(발송 기록의 Message-ID)이면 다시 쓰지 않는다
+    // 숨은참조로 돌아온 내 사본: 클로버가 보내며 이미 남긴 메일(발송 기록의 Message-ID)이면 다시 쓰지 않는다
     isOwnSent: (messageId) => {
       try {
         return sentLog()
@@ -1673,11 +1781,15 @@ function start(): void {
   }
 
   const preloadPath = path.join(__dirname, 'preload.js');
+  // `electron .` 로 띄울 때(개발·시험)도 전용 아이콘을 쓴다. 패키지에는 이 파일이 없고 exe 에 박힌 아이콘이 쓰인다.
+  const devIcon = path.join(app.getAppPath(), 'assets', 'icon.png');
+  const windowIcon = fs.existsSync(devIcon) ? { icon: devIcon } : {};
 
   function createSidebar(): BrowserWindow {
     const win = new BrowserWindow({
       ...sidebarBounds(),
-      title: 'Radar',
+      title: '클로버',
+      ...windowIcon,
       frame: false,
       alwaysOnTop: true,
       resizable: false,
@@ -1711,7 +1823,7 @@ function start(): void {
         // 설정을 못 읽으면 숨긴다(지금 동작)
       }
       if (closeAction === 'quit') {
-        console.log(`${LOG} 사이드바를 닫아 끝냄(설정: Radar 끝내기)`);
+        console.log(`${LOG} 사이드바를 닫아 끝냄(설정: 클로버 끝내기)`);
         quitApp();
         return;
       }
@@ -1726,11 +1838,12 @@ function start(): void {
   function createFull(): BrowserWindow {
     const win = new BrowserWindow({
       ...fullBounds(),
-      title: 'Radar',
+      title: '클로버',
+      ...windowIcon,
       autoHideMenuBar: true,
       // 흰 기본 제목 표시줄 대신 화면이 그린 막대(.titlebar)를 쓴다. 창 단추는 Windows 가 앱 색으로 그린다.
       ...(process.platform === 'win32'
-        ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#101921', symbolColor: '#a3b4c4', height: 36 } }
+        ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#cfe8dc', symbolColor: '#2f6b56', height: 36 } }
         : {}),
       backgroundColor: WINDOW_BACKGROUND,
       show: false,
@@ -1963,6 +2076,8 @@ function start(): void {
     teamTaskService.stop();
     if (notifyTimer) clearInterval(notifyTimer);
     if (calendarTimer) clearInterval(calendarTimer);
+    if (dashboardTimer) clearInterval(dashboardTimer);
+    studyService?.close();
     notifyTimer = null;
     // 유령 트레이 아이콘이 남지 않게
     shellPort?.destroy();
@@ -2008,6 +2123,62 @@ function start(): void {
         knowledge,
         calendar: calendarService ?? undefined,
         mine: mineService ?? undefined,
+        dashboard:
+          dashboardStore && weeklyService && studyService && newsService && weatherService
+            ? {
+                weekly: weeklyService,
+                store: dashboardStore,
+                study: studyService,
+                news: newsService,
+                weather: weatherService,
+                firstToday: () => firstToday,
+                launch: async (spec) => {
+                  if (logOpenInTest('tool', spec.kind === 'open' ? spec.path : spec.args[spec.args.length - 1] ?? spec.command)) return;
+                  await launchTool(spec, { spawn, openPath: (p) => shell.openPath(p) });
+                },
+                openPath: async (p) => {
+                  if (logOpenInTest('study', p)) return;
+                  const err = await shell.openPath(p);
+                  if (err) throw new Error('파일을 열지 못했습니다');
+                },
+                openExternal: (url) => openExternalUrl(url, 'external'),
+                pickToolFile: async () => {
+                  const options: Electron.OpenDialogOptions = {
+                    title: '업무딸깍 툴 고르기',
+                    properties: ['openFile'],
+                    filters: [{ name: '실행할 수 있는 파일', extensions: TOOL_EXTS.map((e) => e.slice(1)) }],
+                  };
+                  const owner = BrowserWindow.getFocusedWindow();
+                  const r = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
+                  return r.canceled ? null : r.filePaths[0] ?? null;
+                },
+                pickFolder: async () => {
+                  const options: Electron.OpenDialogOptions = { title: '스터디 폴더 고르기', properties: ['openDirectory'] };
+                  const owner = BrowserWindow.getFocusedWindow();
+                  const r = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
+                  return r.canceled ? null : r.filePaths[0] ?? null;
+                },
+                afterSettings: (changed) => {
+                  if (changed === 'newsKeywords') void newsService.refresh();
+                  if (changed === 'studyDir') {
+                    studyService.watch();
+                    broadcastDashboard('study');
+                  }
+                  broadcastDashboard('dashboard');
+                },
+                afterWeekly: () => {
+                  broadcastDashboard('weekly');
+                  // 앱이 쓴 주간 파일은 위키 변경 피드에서 「읽음」으로
+                  void wikiDocs?.noteOwnWrite('personal', [weekOf(getToday()).rel]).catch(() => undefined);
+                },
+                weeklyWriteBlock: () =>
+                  wikiLocation.source === 'none'
+                    ? '위키를 「없음」으로 둔 동안은 주간 할 일을 적을 수 없습니다 — 설정 › 위키에서 폴더를 고르세요'
+                    : isDirectory(config.wikiRoot)
+                      ? null
+                      : '위키 폴더를 찾을 수 없어 주간 할 일을 적지 않았습니다 — 설정 › 위키를 확인하세요',
+              }
+            : undefined,
         testMode: testModeEnv,
         context,
         getToday,
@@ -2169,6 +2340,8 @@ function start(): void {
           // 문서가 생기거나 link_raw.py 가 바뀌었을 수 있다 — VOC 문서 연결 표는 다음에 쓸 때 다시 만든다
           vocWikiPages = null;
           refreshAndBroadcast();
+          // 주간 할 일(포크): 옵시디언에서 고친 주간 파일을 다시 읽게
+          broadcastDashboard('weekly');
           // 위키 문서 색인도 같은 감시로(제외 규칙이 같다 — 3a단계 §3-1)
           void wikiDocs?.refresh('personal').catch(() => undefined);
         },

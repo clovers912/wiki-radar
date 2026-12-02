@@ -36,7 +36,7 @@ export const SIDEBAR_WIDTH = 320;
 export const FULL_WIDTH = 1440;
 export const FULL_HEIGHT = 900;
 /** 창 바탕색. 불러오는 동안 흰 화면이 번쩍이지 않게 renderer 바탕과 맞춘다. */
-export const WINDOW_BACKGROUND = '#14202B';
+export const WINDOW_BACKGROUND = '#F7F1E6';
 
 /** IPC 인자 길이 제한. */
 export const MAX_REL_PATH_LENGTH = 1024;

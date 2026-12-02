@@ -3,6 +3,7 @@
 // 확인 대화상자(reply-confirm)의 [보내기]로만 메일이 나간다 — 상태를 안 바꾸고 처리 내용이 없어도 보낼 수 있다(발송 자체가 변화다).
 // 입력값은 부모(FullView)가 taskId 별 초안으로 들고 있다 — 스냅샷이 바뀌거나 다른 항목을 보고 와도 남는다.
 import { useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { WIKI_MENU_ENABLED } from '../../../shared/fork';
 import type { Task, TaskStatus } from '../../../shared/types';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { IconSend } from '../../components/Icons';
@@ -187,6 +188,7 @@ export function ResultForm({ task, draft, onChange, onCancel, onSubmit, saving, 
         <ReplyComposer reply={reply} saving={saving} noteEmpty={draft.note.trim() === ''} holdDialogs={confirming !== null} />
       )}
 
+      {WIKI_MENU_ENABLED && (
       <label className="check-card">
         <input
           type="checkbox"
@@ -205,6 +207,7 @@ export function ResultForm({ task, draft, onChange, onCancel, onSubmit, saving, 
           </span>
         </span>
       </label>
+      )}
 
       {problem && (
         <p id="result-problem" className="form-problem" role="alert">

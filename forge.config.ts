@@ -14,6 +14,8 @@ const config: ForgeConfig = {
     asar: true,
     name: 'wiki-radar',
     executableName: 'wiki-radar',
+    // 전용 아이콘(scripts/make-icon.ps1 로 그림). 확장자는 패키저가 붙인다(Windows → .ico)
+    icon: 'assets/icon',
   },
   rebuildConfig: {},
   hooks: {

@@ -50,7 +50,7 @@ describe('트레이 단계·툴팁·메뉴·오버레이(§1-1~§1-3·§2)', () 
     const two = inbox([item({}), item({ id: 'n_b', key: 'voc:1001:sla-warning' })]);
     const v = shellViewOf({ inbox: two, snapshot: snap, today: TODAY, problems: [PROBLEM.vocLogin] });
     expect(v.level).toBe('urgent');
-    expect(v.tooltip).toBe('Radar · 긴급 2 · 오늘 마감 2 · 지남 5 · VOC 로그인 필요');
+    expect(v.tooltip).toBe('클로버 · 긴급 2 · 오늘 마감 2 · 지남 5 · VOC 로그인 필요');
     expect(v.tooltip).not.toContain('비밀');
     expect(v.menu.inboxLabel).toBe('알림함 (2)');
     expect(v.overlay).toEqual({ count: 2, description: '안 읽은 긴급 2건' });
@@ -59,7 +59,7 @@ describe('트레이 단계·툴팁·메뉴·오버레이(§1-1~§1-3·§2)', () 
     const morning = inbox([item({ kind: 'morning', grade: 'today', key: 'morning:2026-09-23' })]);
     expect(shellViewOf({ inbox: morning, snapshot: null, today: TODAY, problems: [] }).level).toBe('today');
     const none = shellViewOf({ inbox: inbox([]), snapshot: snapshot(TODAY, []), today: TODAY, problems: [] });
-    expect(none).toMatchObject({ level: 'normal', tooltip: 'Radar — 급한 것 없음', menu: { inboxLabel: '알림함' } });
+    expect(none).toMatchObject({ level: 'normal', tooltip: '클로버 — 급한 것 없음', menu: { inboxLabel: '알림함' } });
     expect(none.overlay).toEqual({ count: 0, description: '' });
   });
 
@@ -68,9 +68,9 @@ describe('트레이 단계·툴팁·메뉴·오버레이(§1-1~§1-3·§2)', () 
     const v = shellViewOf({ inbox: snoozed, snapshot: null, today: TODAY, problems: [PROBLEM.vocLogin, PROBLEM.toastFailed] });
     expect(v.level).toBe('problem');
     expect(v.overlay.count).toBe(0);
-    expect(v.tooltip).toBe('Radar · 문제 2');
+    expect(v.tooltip).toBe('클로버 · 문제 2');
     const held = inbox([], { held: { reason: 'presentation', label: '발표 중', count: 2, since: '' } });
-    expect(shellViewOf({ inbox: held, snapshot: null, today: TODAY, problems: [] }).tooltip).toBe('Radar · 보류 중');
+    expect(shellViewOf({ inbox: held, snapshot: null, today: TODAY, problems: [] }).tooltip).toBe('클로버 · 보류 중');
     expect(shellViewOf({ inbox: null, snapshot: snap, today: '2026-09-24', problems: [] }).level).toBe('normal');
   });
 
