@@ -15,3 +15,16 @@ export function requireReplyDraftEnabled(enabled: boolean = REPLY_DRAFT_ENABLED)
 
 /** 달력 화면 · 핸들러 문지기 — 포크 전용(구글 캘린더 비공개 iCal 주소 두 개를 읽는다) */
 export const CALENDAR_ENABLED = true;
+
+/**
+ * 위키 메뉴(검색·변경·판단·맥락·반영 대기 · Ctrl+K · 「위키 지식에도 반영」). 소유자 결정 2026-12-02: 이 PC 에서는 숨긴다 —
+ * 코드·핸들러는 두고 입구만 닫는다. 꺼져 있으면 반영 대기열에도 넣지 않는다(뒤에서 쌓이지 않게).
+ */
+export const WIKI_MENU_ENABLED = false;
+
+export const WIKI_MENU_OFF = '위키 반영은 쓰지 않습니다(이 PC 설정)';
+
+/** 반영 대기열에 넣는 main 핸들러의 문지기 */
+export function requireWikiMenuEnabled(enabled: boolean = WIKI_MENU_ENABLED): void {
+  if (!enabled) throw new Error(WIKI_MENU_OFF);
+}

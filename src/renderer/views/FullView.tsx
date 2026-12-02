@@ -118,7 +118,7 @@ import type { TeamTaskFormProps } from './full/TeamTaskForm';
 import { INITIAL_TEAM_SELECTION, TeamTasksView, type TeamSelection } from './full/TeamTasksView';
 import { VocView, type VocTarget } from './full/VocView';
 import { FEATURES } from '../../shared/edition';
-import { CALENDAR_ENABLED } from '../../shared/fork';
+import { CALENDAR_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
 import { CalendarPage } from './full/calendar/CalendarPage';
 import { ChangesView, INITIAL_WIKI_CHANGES, type WikiChangesSelection } from './full/wiki/ChangesView';
 import { ContextView } from './full/ContextView';
@@ -222,7 +222,7 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
               onClick={() => onPage('calendar')}
             >
               <IconCalendar size={18} />
-              <span className="nav-item-label">달력</span>
+              <span className="nav-item-label">대시보드</span>
             </button>
           </li>
         )}
@@ -395,6 +395,8 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
           </ul>
         </>
       )}
+      {WIKI_MENU_ENABLED && (
+      <>
       <p id="nav-group-record" className="nav-group-title" data-testid="nav-group-record">
         남기기
       </p>
@@ -416,6 +418,8 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
           </button>
         </li>
       </ul>
+      </>
+      )}
       <div className="nav-foot">
         {snapshot?.partial && <PartialNote />}
         {snapshot && snapshot.warnings.length > 0 && <Warnings warnings={snapshot.warnings} />}
@@ -1148,7 +1152,7 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
   }, []);
 
   // 앱 안 빠른 검색 Ctrl+K(§8-5): 검색 화면 + 검색 칸 초점·글자 전체 선택. 대화상자 안·IME 조합 중은 무시
-  const wikiSupported = wiki.supported;
+  const wikiSupported = wiki.supported && WIKI_MENU_ENABLED;
   useEffect(() => {
     if (!wikiSupported) return;
     const onKey = (e: KeyboardEvent): void => {
@@ -1294,9 +1298,9 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         queueCount={queue.items.length}
         voc={navVocInfo(voc.board)}
         mail={mailbox.supported ? navMailInfo(mailbox.summary) : undefined}
-        wiki={wiki.supported ? navWikiInfo(wiki.summary) : undefined}
+        wiki={wiki.supported && WIKI_MENU_ENABLED ? navWikiInfo(wiki.summary) : undefined}
         setup={setup.supported ? { problems: setupProblemCount(setup.status, voc.board), wikiMissing: noWiki } : undefined}
-        knowledge={knowledge.summary ? { pending: knowledge.summary.pending, context: contextInfo !== null } : undefined}
+        knowledge={knowledge.summary && WIKI_MENU_ENABLED ? { pending: knowledge.summary.pending, context: contextInfo !== null } : undefined}
         unavailable={unavailable}
         onPage={choosePage}
         onSidebar={toSidebar}

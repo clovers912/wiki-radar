@@ -105,7 +105,7 @@ import {
   type WritebackResult,
 } from './wiki/writeback';
 import { VOC_LINE_FIELD_BROKEN } from '../shared/voc';
-import { CALENDAR_ENABLED, requireReplyDraftEnabled } from '../shared/fork';
+import { CALENDAR_ENABLED, WIKI_MENU_ENABLED, requireReplyDraftEnabled, requireWikiMenuEnabled } from '../shared/fork';
 import type { NewQueueItem, QueueStore } from './queue';
 import { isReflectRunning, runReflect, stopActiveReflect, type ReflectHistory } from './reflect';
 import type { KnowledgeService } from './knowledge';
@@ -880,6 +880,8 @@ export interface IpcDeps {
   mine?: Pick<MineService, 'list' | 'dismiss' | 'stale'>;
   /** 시험 모드면 루프백 http 주소도 허용(주소 검사용) */
   testMode?: boolean;
+  /** 위키 메뉴(반영 대기열) 켜짐. 없으면 WIKI_MENU_ENABLED — 시험이 덮어쓴다 */
+  wikiMenuEnabled?: boolean;
   context?: Pick<ContextService, 'current'>;
   // ---- 2단계
   /** 필드·로그·메모에 쓰는 오늘(YYYY-MM-DD) */
@@ -1466,7 +1468,8 @@ export function registerIpc(deps: IpcDeps): void {
 
     /** 위키 지식 반영 대기열에 넣는다. 실패하면 이유를 warnings 에 적고 undefined */
     const enqueue = (warnings: string[]): QueueItem | undefined => {
-      if (!input.reflect) return undefined;
+      // 위키 메뉴를 숨긴 PC(포크)는 대기열에 넣지 않는다 — 화면엔 입구가 없는데 뒤에서 쌓이지 않게
+      if (!input.reflect || !(deps.wikiMenuEnabled ?? WIKI_MENU_ENABLED)) return undefined;
       try {
         const queue = deps.queue();
         const queued = queue.add(queueItemOf(task, input, extra));
@@ -2195,6 +2198,7 @@ export function registerIpc(deps: IpcDeps): void {
     // 2.14: [위키에 반영] — 저장과 같은 직렬 큐 안에서 반영 대기열에 kind mail 항목 하나(위키에는 쓰지 않는다).
     // 경로는 받지 않는다 — 키로 찾는다. 피싱 의심은 여기서도 막는다. 오류 문장에 본문을 넣지 않는다
     handle(IPC.queueMailForWiki, (_event, raw): Promise<QueueMailResult> => {
+      requireWikiMenuEnabled(deps.wikiMenuEnabled ?? WIKI_MENU_ENABLED);
       refuseIfWikiNone();
       const input = requireQueueMailInput(raw);
       return serialSave(() => {

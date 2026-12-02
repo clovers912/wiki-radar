@@ -39,7 +39,7 @@ import { EmptyState, ErrorState, LoadingState, NoticeBar, PartialNote } from '..
 import { BucketHeading, TaskRow } from '../components/TaskRow';
 import { BreakNote, WeekTrack } from '../components/WeekTrack';
 import { UpcomingList } from '../components/UpcomingList';
-import { CALENDAR_ENABLED } from '../../shared/fork';
+import { CALENDAR_ENABLED, WIKI_MENU_ENABLED } from '../../shared/fork';
 import type { SnapshotHook } from '../hooks/useSnapshot';
 import { useContextInfo } from '../hooks/useContextInfo';
 import { useInbox } from '../hooks/useInbox';
@@ -250,11 +250,14 @@ function StatusLine({
   team,
   changes,
   pending,
+  showQueue,
 }: {
   queueCount: number;
   onQueue: () => void;
   /** 「판단 N」 칸(3단계 §4 — 포크). 요약을 아직 못 받았으면 없음 */
   pending?: { count: number; onOpen: () => void };
+  /** 반영 대기 항목(포크: 위키 메뉴를 숨기면 false) */
+  showQueue?: boolean;
   /** VOC 칸(앱 연결에 VOC 기능이 없으면 없음) */
   voc?: { board: VocBoard | null; today: string; onVoc: () => void };
   /** 팀 위키 동기화 칸(꺼져 있으면 없음 — 2.8단계) */
@@ -311,6 +314,7 @@ function StatusLine({
           <span className="sb-status-count">{pending.count}</span>
         </button>
       )}
+      {showQueue !== false && (
       <button
         type="button"
         className={cls('sb-status-item', queueCount === 0 && 'is-zero')}
@@ -324,6 +328,7 @@ function StatusLine({
         <span>반영</span>
         <span className="sb-status-count">{queueCount}</span>
       </button>
+      )}
     </nav>
   );
 }
@@ -400,7 +405,7 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
     void run((api) => api.setMode('full', FOCUS_CHANGES_VIEW), '변경 화면을 열지 못했습니다.');
   };
   // 사이드바 창에서도 Ctrl+K → 풀스크린 검색(3a단계 §8-5). 대화상자 안·IME 조합 중은 무시
-  const wikiSupported = wiki.supported;
+  const wikiSupported = wiki.supported && WIKI_MENU_ENABLED;
   useEffect(() => {
     if (!wikiSupported) return;
     const onKey = (e: KeyboardEvent): void => {
@@ -467,7 +472,7 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
         ) : (
           <ErrorState message={state.message} onRetry={reload} />
         ))}
-      {contextInfo && (
+      {contextInfo && WIKI_MENU_ENABLED && (
         <ContextPanel
           info={contextInfo}
           onOpenDoc={(rel) => void run((api) => api.setMode('full', docFocusId('personal', rel)), '문서를 열지 못했습니다.')}
@@ -481,9 +486,10 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
         onQueue={openQueue}
         voc={voc.supported ? { board: voc.board, today, onVoc: openVoc } : undefined}
         team={teamBadge ? { ...teamBadge, onOpen: openSetup } : undefined}
-        changes={wikiInfo && !wikiInfo.unavailable ? { info: wikiInfo, onOpen: openChanges } : undefined}
+        showQueue={WIKI_MENU_ENABLED}
+        changes={wikiInfo && !wikiInfo.unavailable && WIKI_MENU_ENABLED ? { info: wikiInfo, onOpen: openChanges } : undefined}
         pending={
-          knowledge.summary
+          knowledge.summary && WIKI_MENU_ENABLED
             ? {
                 count: knowledge.summary.pending,
                 onOpen: () => void run((api) => api.setMode('full', FOCUS_PENDING_VIEW), '판단 화면을 열지 못했습니다.'),
