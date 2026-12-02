@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const config: ForgeConfig = {
+  // 패키지 폴더를 바꿀 때(기본 out/ — 그 exe 가 떠 있어 잠겼을 때 시험용 빌드를 다른 곳에)
+  ...(process.env.WIKI_RADAR_OUT_DIR ? { outDir: process.env.WIKI_RADAR_OUT_DIR } : {}),
   // out/ 의 앱을 띄워 둔 채로 빌드하면 폴더가 잠겨 실패한다 — 그때는 다른 폴더로 뺀다
   outDir: process.env.WIKI_RADAR_OUT_DIR || 'out',
   packagerConfig: {

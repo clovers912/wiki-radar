@@ -1,4 +1,4 @@
-﻿# 레이더 전용 아이콘(assets/icon.ico · icon.png)을 그린다 — 관제 스코프: 어두운 바탕 · 청록 동심원 · 훑는 빛 · 호박색 점 하나
+﻿# 클로버 전용 아이콘(assets/icon.ico · icon.png)을 그린다 — 크림 둥근 바탕 · 파스텔 초록 세잎클로버(꽃말 「행복」) · 줄기
 # 다시 그릴 때: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icon.ps1 -OutDir assets
 param([Parameter(Mandatory = $true)][string]$OutDir)
 
@@ -11,15 +11,15 @@ function New-Color([string]$hex, [int]$alpha = 255) {
   return [System.Drawing.Color]::FromArgb($alpha, $c.R, $c.G, $c.B)
 }
 
-function Draw-Radar([int]$size) {
+function Draw-Clover([int]$size) {
   $bmp = New-Object System.Drawing.Bitmap($size, $size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
   $g = [System.Drawing.Graphics]::FromImage($bmp)
   $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
   $g.Clear([System.Drawing.Color]::Transparent)
   $s = [double]$size
 
-  # 둥근 네모 바탕
-  $r = $s * 0.22
+  # 크림 둥근 네모 바탕
+  $r = $s * 0.24
   $path = New-Object System.Drawing.Drawing2D.GraphicsPath
   $w = $s - 1
   $path.AddArc(0, 0, $r * 2, $r * 2, 180, 90)
@@ -27,35 +27,36 @@ function Draw-Radar([int]$size) {
   $path.AddArc($w - $r * 2, $w - $r * 2, $r * 2, $r * 2, 0, 90)
   $path.AddArc(0, $w - $r * 2, $r * 2, $r * 2, 90, 90)
   $path.CloseFigure()
-  $g.FillPath((New-Object System.Drawing.SolidBrush (New-Color '#14202b')), $path)
-  $g.DrawPath((New-Object System.Drawing.Pen((New-Color '#3a5068'), [float]([Math]::Max(1, $s / 64)))), $path)
+  $g.FillPath((New-Object System.Drawing.SolidBrush (New-Color '#fffaf2')), $path)
+  $g.DrawPath((New-Object System.Drawing.Pen((New-Color '#e6dac8'), [float]([Math]::Max(1, $s / 48)))), $path)
 
-  $cx = $s / 2; $cy = $s / 2
-  $R = $s * 0.38
+  # 킷 좌표계(-36..36)를 아이콘 안쪽 82% 에 맞춘다
+  $k = ($s * 0.82) / 72.0
+  $g.TranslateTransform([float]($s / 2), [float]($s / 2 - $s * 0.02))
+  $g.ScaleTransform([float]$k, [float]$k)
 
-  # 훑는 빛(부채꼴) — 위에서 시계 방향 70도
-  $sweep = New-Object System.Drawing.Drawing2D.GraphicsPath
-  $sweep.AddPie([float]($cx - $R), [float]($cy - $R), [float]($R * 2), [float]($R * 2), -90, 70)
-  $g.FillPath((New-Object System.Drawing.SolidBrush (New-Color '#5cc8dc' 70)), $sweep)
+  # 줄기
+  $stem = New-Object System.Drawing.Pen((New-Color '#4f9a73'), [float]4.5)
+  $stem.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+  $stem.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+  $g.DrawBezier($stem, [float]2, [float]4, [float]6, [float]14, [float]10, [float]22, [float]18, [float]30)
 
-  # 동심원 — 작은 크기는 두 개만
-  $penW = [float]([Math]::Max(1, $s / 28))
-  $ring = New-Object System.Drawing.Pen((New-Color '#5cc8dc'), $penW)
-  $rings = if ($size -le 24) { @(1.0, 0.5) } else { @(1.0, 0.66, 0.33) }
-  foreach ($k in $rings) {
-    $rr = $R * $k
-    $g.DrawEllipse($ring, [float]($cx - $rr), [float]($cy - $rr), [float]($rr * 2), [float]($rr * 2))
+  # 잎 하나(킷 #leaf: M0 0 C -15 -7 -21 -21 -11 -28 C -5 -32 0 -28 0 -23 C 0 -28 5 -32 11 -28 C 21 -21 15 -7 0 0 Z)
+  $fills = @('#7cc19b', '#86c9a4', '#7cc19b')
+  $angles = @(-60, 60, 180)
+  for ($n = 0; $n -lt 3; $n++) {
+    $leaf = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $leaf.AddBezier([float]0, [float]0, [float]-15, [float]-7, [float]-21, [float]-21, [float]-11, [float]-28)
+    $leaf.AddBezier([float]-11, [float]-28, [float]-5, [float]-32, [float]0, [float]-28, [float]0, [float]-23)
+    $leaf.AddBezier([float]0, [float]-23, [float]0, [float]-28, [float]5, [float]-32, [float]11, [float]-28)
+    $leaf.AddBezier([float]11, [float]-28, [float]21, [float]-21, [float]15, [float]-7, [float]0, [float]0)
+    $leaf.CloseFigure()
+    $m = New-Object System.Drawing.Drawing2D.Matrix
+    $m.Rotate([float]$angles[$n])
+    $leaf.Transform($m)
+    $g.FillPath((New-Object System.Drawing.SolidBrush (New-Color $fills[$n])), $leaf)
   }
-  # 훑는 선
-  $line = New-Object System.Drawing.Pen((New-Color '#5cc8dc'), [float]($penW * 1.2))
-  $a = (-20) * [Math]::PI / 180
-  $g.DrawLine($line, [float]$cx, [float]$cy, [float]($cx + $R * [Math]::Cos($a)), [float]($cy + $R * [Math]::Sin($a)))
-
-  # 호박색 점(오늘 할 일) — 빛 안쪽
-  $dr = [Math]::Max(1.5, $s * 0.07)
-  $da = (-55) * [Math]::PI / 180
-  $dx = $cx + $R * 0.62 * [Math]::Cos($da); $dy = $cy + $R * 0.62 * [Math]::Sin($da)
-  $g.FillEllipse((New-Object System.Drawing.SolidBrush (New-Color '#f2b04a')), [float]($dx - $dr), [float]($dy - $dr), [float]($dr * 2), [float]($dr * 2))
+  $g.FillEllipse((New-Object System.Drawing.SolidBrush (New-Color '#4f9a73')), [float]-3.2, [float]-3.2, [float]6.4, [float]6.4)
 
   $g.Dispose()
   return $bmp
@@ -64,7 +65,7 @@ function Draw-Radar([int]$size) {
 $sizes = 16, 24, 32, 48, 64, 128, 256
 $pngs = @()
 foreach ($sz in $sizes) {
-  $bmp = Draw-Radar $sz
+  $bmp = Draw-Clover $sz
   $ms = New-Object System.IO.MemoryStream
   $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
   if ($sz -eq 256) { $bmp.Save((Join-Path $OutDir 'icon.png'), [System.Drawing.Imaging.ImageFormat]::Png) }

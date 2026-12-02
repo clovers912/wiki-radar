@@ -34,7 +34,7 @@ node scripts/shot.mjs --today 2026-09-23 --sample-queue --context "EXCEL.EXE|한
 4. **네이티브 모듈 금지**(설치 시 컴파일이 필요한 것). 이 PC엔 C++ 빌드 도구가 없다. 미리 빌드된 바이너리를 쓰는 것(koffi)만 허용.
 5. **TypeScript 7로 올리지 않는다.** 7에는 `tsserver`가 없어 언어 서버·도구가 깨진다(6.x 고정).
 6. 할 일 규칙은 기존 `WIKI/_todo-sync/build_todo.py`·`sync_todo.py`와 같게 유지한다. 다르게 해야 하면 명세서에 이유를 적는다.
-7. 화면은 A 관제 스코프 시안을 따른다(색·글꼴·밀도는 명세 §6). 이모지를 UI 아이콘으로 쓰지 않는다.
+7. 화면은 **코지 · 클로버** 디자인을 따른다(2026-12-02 소유자 결정 — 설계 `docs/superpowers/specs/2026-12-02-weekly-todo-design.md` §5.9, 값의 정본은 `docs/design/cozy-kit.html`, 글꼴 Pretendard). 보이는 이름은 「클로버」(상징 세잎클로버). 이모지를 UI 아이콘으로 쓰지 않는다.
 8. 커밋·푸시는 소유자가 요청할 때만 한다.
 
 ## 코드 관례

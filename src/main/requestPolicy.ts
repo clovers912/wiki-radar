@@ -1,6 +1,7 @@
 // 아웃바운드 0 정책: 화면·브라우저 프로세스가 내는 요청 중 허용할 것을 가른다.
 // electron 을 import 하지 않는 순수 모듈이다(vitest 로 시험). 실제 걸기는 security.ts 가 한다.
 // 예외(포크, 달력): 구글 캘린더 비공개 iCal 주소 두 개로의 GET 하나뿐, 아무것도 올려 보내지 않는다. main 의 Node fetch 라 이 정책과 별개다.
+// 예외(포크, 대시보드): 구글 뉴스 RSS(업무 키워드) · Open-Meteo 날씨(서울 고정 좌표) GET — 역시 main 의 Node fetch(index.ts fetchLimited)라 이 정책과 별개다.
 // 계약: DESIGN.md §5 "CSP로 외부 스크립트와 원격 리소스를 막는다", "외부로 보내는 것은 claude -p 프롬프트뿐".
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

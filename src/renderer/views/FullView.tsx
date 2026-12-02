@@ -1548,7 +1548,7 @@ function TitleBar({
   const tasksTitle = tasksTab === 'team' ? '팀 할 일' : tasksTab === 'mine' ? '내 할 일' : '할 일';
   const title =
     page === 'calendar'
-      ? '달력'
+      ? '대시보드'
       : page === 'tools'
         ? '업무딸깍'
         : page === 'mail'

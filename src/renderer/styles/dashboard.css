@@ -490,3 +490,13 @@
 
 /* 클로버 표시 */
 .clover-mark { flex: none; }
+
+/* 옛 달력 칩 모양(왼쪽 띠)을 킷 모양으로 · 메일 현황도 카드로 */
+.dash .cal-ev { border-left: 0; justify-content: flex-start; text-align: left; }
+.dash .cal-ev-time { flex: none; font-variant-numeric: tabular-nums; }
+.dash .mine {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+}
