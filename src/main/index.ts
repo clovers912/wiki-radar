@@ -87,6 +87,7 @@ import {
   broadcastMailAnalysis,
   broadcastContext,
   broadcastKnowledge,
+  broadcastCalendar,
   broadcastQueue,
   registerIpc,
   type WindowControl,
@@ -95,6 +96,9 @@ import { createWin32WindowReader, type WindowReader } from './activeWindow';
 import { ContextService } from './context';
 import { startContextWatcher } from './contextWatcher';
 import { KnowledgeService } from './knowledge';
+import { CalendarService } from './calendar/service';
+import { CALENDAR_ENABLED } from '../shared/fork';
+import { CALENDAR_REFRESH_MINUTES } from '../shared/calendar';
 import { QueueStore } from './queue';
 import { ReflectHistory } from './reflect';
 import { containsSecret, knownSecrets, loadSmtpAccount, type AccountResult } from './mail/account';
@@ -340,6 +344,22 @@ function start(): void {
     queue: queueStore,
     onQueue: broadcastQueue,
   });
+  // 달력(포크): 비공개 iCal 주소 두 개를 받아 캐시. 시작 시 1회 + 주기마다
+  let calendarTimer: NodeJS.Timeout | null = null;
+  const calendarService = CALENDAR_ENABLED
+    ? new CalendarService({
+        secrets: secretStore,
+        fetchText: fetchCalendarText,
+        cacheDir: path.join(dataDir, 'calendar'),
+        now: () => config.clock.now(),
+        holidays: config.holidays,
+        onChange: broadcastCalendar,
+      })
+    : null;
+  if (calendarService) {
+    void calendarService.refresh();
+    calendarTimer = setInterval(() => void calendarService.refresh(), CALENDAR_REFRESH_MINUTES * 60_000);
+  }
   // 맥락 리콜: 안정된 활성 창 → 관련 문서·업체·열린 할 일. 창 제목은 메모리에만 둔다(로그에 찍지 않는다).
   let contextWatcher: { stop(): void } | null = null;
   const context = new ContextService({
@@ -737,6 +757,26 @@ function start(): void {
     if (len > 5 * 1024 * 1024) return null;
     const data = Buffer.from(await res.arrayBuffer());
     return data.length <= 5 * 1024 * 1024 ? { contentType, data } : null;
+  }
+
+  /** 달력 주소 받기 — 15초 · 5MB · 200 만. 시험 모드는 루프백만. 오류에는 주소를 싣지 않는다(코드만) */
+  async function fetchCalendarText(url: string): Promise<string> {
+    const MAX = 5 * 1024 * 1024;
+    const u = new URL(url);
+    if (testModeEnv && !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) throw Object.assign(new Error('blocked'), { code: 'BLOCKED' });
+    let res: Response;
+    try {
+      res = await fetch(u, { signal: AbortSignal.timeout(15_000), redirect: 'follow' });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      throw Object.assign(new Error('network'), { code: name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK' });
+    }
+    if (res.status !== 200) throw Object.assign(new Error('http'), { code: `HTTP${res.status}` });
+    const len = Number(res.headers.get('content-length') ?? '0');
+    if (len > MAX) throw Object.assign(new Error('too large'), { code: 'TOO_LARGE' });
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > MAX) throw Object.assign(new Error('too large'), { code: 'TOO_LARGE' });
+    return buf.toString('utf8');
   }
 
   async function openExternalUrl(url: string, kind: 'external' | 'obsidian'): Promise<void> {
@@ -1874,6 +1914,7 @@ function start(): void {
     teamSync.stop();
     teamTaskService.stop();
     if (notifyTimer) clearInterval(notifyTimer);
+    if (calendarTimer) clearInterval(calendarTimer);
     notifyTimer = null;
     // 유령 트레이 아이콘이 남지 않게
     shellPort?.destroy();
@@ -1917,6 +1958,8 @@ function start(): void {
         snapshots,
         windows: windowControl,
         knowledge,
+        calendar: calendarService ?? undefined,
+        testMode: testModeEnv,
         context,
         getToday,
         refreshSnapshot: refreshAndBroadcast,

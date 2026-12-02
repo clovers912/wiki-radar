@@ -1,6 +1,8 @@
 // main ↔ preload ↔ renderer 가 공유하는 데이터 계약.
 // 이 파일은 순수 타입만 둔다(런타임 코드 없음). 바꿀 때는 세 쪽을 함께 고친다.
 
+import type { CalendarKind, CalendarRange, CalendarView } from './calendar';
+
 /** 할 일 상태. 기존 `_todo-sync`(build_todo.py·sync_todo.py)와 같은 네 값이다. */
 export type TaskStatus = 'open' | 'wip' | 'done' | 'notmine';
 
@@ -1572,7 +1574,7 @@ export interface FieldView<T = unknown> {
 }
 
 /** 비밀 칸 — 값은 어떤 응답에도 담지 않는다 */
-export type SecretKey = 'mailIn.pass' | 'mailOut.pass' | 'ai.llmKey';
+export type SecretKey = 'mailIn.pass' | 'mailOut.pass' | 'ai.llmKey' | 'calendar.work' | 'calendar.personal';
 export interface SecretView {
   /** secrets.bin(또는 메모리)에 이 칸의 값이 저장돼 있나 */
   saved: boolean;
@@ -1986,6 +1988,14 @@ export interface RadarAPI {
   /** 지금 받기(돌고 있으면 그 회차가 끝난 뒤의 상태) */
   collectMailNow?(): Promise<MailCollectStatus>;
   onMailCollect?(cb: (status: MailCollectStatus) => void): () => void;
+
+  // ---- 포크: 달력(구글 캘린더 비공개 iCal). 주소는 어떤 응답에도 싣지 않는다
+  /** 범위(양끝 포함, 400일 이하)의 일정 · 공휴일 · 소스 상태 */
+  getCalendar(range: CalendarRange): Promise<CalendarView>;
+  /** 주소 저장(null = 지움) 뒤 다시 받는다. 소스 상태를 돌려준다 */
+  setCalendarUrl(kind: CalendarKind, url: string | null): Promise<CalendarView['status']>;
+  /** 새로 받았거나 주소가 바뀔 때마다 */
+  onCalendarChanged(cb: () => void): () => void;
 
   // ---- 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge(): Promise<KnowledgeSummary>;

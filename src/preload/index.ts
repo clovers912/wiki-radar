@@ -4,6 +4,7 @@
 // sandbox 프리로드라 electron 말고 Node 모듈은 import 하지 않는다(공유 상수는 번들에 들어간다).
 import { contextBridge, ipcRenderer } from 'electron';
 import { FEATURES } from '../shared/edition';
+import type { CalendarKind, CalendarRange, CalendarView } from '../shared/calendar';
 import { IPC, type IpcReply } from '../shared/ipc';
 import type {
   ContextInfo,
@@ -173,6 +174,7 @@ const onKnowledge = eventChannel<KnowledgeSummary>(
   IPC.knowledge,
   (v) => isObject(v) && typeof (v as { pageCount?: unknown }).pageCount === 'number',
 );
+const onCalendarChanged = eventChannel<null>(IPC.calendarChanged, () => true);
 const onContext = eventChannel<ContextInfo | null>(IPC.context, (v) => v === null || isObject(v));
 const onSettingsChanged = eventChannel<{ section: string }>(
   IPC.settingsChanged,
@@ -576,6 +578,10 @@ const api: RadarAPI = {
   getMailCollect: () => invoke<MailCollectStatus>(IPC.getMailCollect),
   collectMailNow: () => invoke<MailCollectStatus>(IPC.collectMailNow),
   onMailCollect,
+  // 포크: 달력
+  getCalendar: (range: CalendarRange) => invoke<CalendarView>(IPC.getCalendar, range),
+  setCalendarUrl: (kind: CalendarKind, url: string | null) => invoke<CalendarView['status']>(IPC.setCalendarUrl, kind, url),
+  onCalendarChanged,
   // 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge: () => invoke<KnowledgeSummary>(IPC.getKnowledge),
   onKnowledge,

@@ -65,7 +65,7 @@
   - 내 일 아님: `[owner:: 이름]`
 - 처리결과는 `_private/mgmt/할 일 메모.md`에 날짜와 함께 누적한다.
 - 수정 전 원본은 `_todo-sync/backup/<타임스탬프>/`에 보관한다(기존 규칙 그대로).
-- **쓰는 대상은 할 일 줄과 메모 파일뿐**이다. 체크박스 줄의 다른 필드(`pri`·`due`·`mail` 등)는 보존한다.
+- **쓰는 대상은 할 일 줄과 메모 파일뿐**이다(포크는 여기에 달력 거울 `_private/mgmt/달력.md` 한 파일을 더한다). 체크박스 줄의 다른 필드(`pri`·`due`·`mail` 등)는 보존한다.
 - 이식한 로직은 `sync_todo.py`와 결과를 비교하는 테스트를 통과해야 쓴다(§4 `test/`).
 
 **B. 지식 반영 (LLM)**: 대기열에 쌓았다가 버튼으로 일괄 처리한다.
@@ -140,12 +140,13 @@ C:\Work\wiki-radar\
 
 ## 5. 안전 규칙
 
-- 위키에 쓰는 것은 **3.2 A(할 일 줄·메모 파일)** 와 **3.2 B(claude -p를 통한 Claude)** 두 경로뿐이다.
+- 위키에 쓰는 것은 **3.2 A(할 일 줄·메모 파일 · 달력 거울 `_private/mgmt/달력.md`)** 와 **3.2 B(claude -p를 통한 Claude)** 두 경로뿐이다.
 - 쓰기 전에 파일 mtime을 확인한다. 색인 이후 바뀌었으면 다시 읽고 앵커를 재탐색한다. OneDrive 동기화, Obsidian 편집, 정해진 시간에 `내 할 일.md`를 고치는 `open_loops.py --apply`가 모두 이 경우에 해당한다. 줄을 못 찾으면 쓰지 않고 알린다.
 - `raw/`는 읽기만 한다.
 - **renderer는 파일에 직접 접근하지 못한다.** `contextIsolation`·`sandbox`를 켜고 `nodeIntegration`을 끈다. 모든 파일 작업은 preload가 노출한 함수 → main의 IPC 핸들러를 거친다.
 - 마크다운과 메일 본문 안의 HTML은 실행하지 않는다(markdown-it `html: false`). CSP로 외부 스크립트와 원격 리소스를 막는다.
 - `_private/`는 이 앱 안에서만 보여준다. 외부로 보내는 것은 `claude -p` 프롬프트뿐이며, 이는 평소 Claude Code 사용과 같은 범위다.
+  - **예외(포크, 달력)**: 구글 캘린더 비공개 iCal 주소 두 개로의 GET 하나뿐이며 아무것도 올려 보내지 않는다. main 의 Node fetch 라 화면 요청 정책(`requestPolicy.ts`)과 별개다. 주소는 `secrets.bin` 에만 둔다.
 
 ## 6. 단계
 

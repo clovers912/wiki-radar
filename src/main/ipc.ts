@@ -109,6 +109,8 @@ import { requireReplyDraftEnabled } from '../shared/fork';
 import type { NewQueueItem, QueueStore } from './queue';
 import { isReflectRunning, runReflect, stopActiveReflect, type ReflectHistory } from './reflect';
 import type { KnowledgeService } from './knowledge';
+import { CALENDAR_KINDS, MAX_RANGE_DAYS, type CalendarKind, type CalendarRange, type CalendarView } from '../shared/calendar';
+import { checkCalendarUrl, type CalendarService } from './calendar/service';
 import type { ContextService } from './context';
 import {
   MAX_NOTE_LENGTH,
@@ -158,7 +160,7 @@ import {
 } from './mail/mailboxInput';
 import { MEMO_FOLDER } from './wiki/mailIndex';
 import { MAIL_TASK_FILE, appendTaskLine } from './wiki/mailTask';
-import { isValidYmd } from './wiki/calendar';
+import { isValidYmd, ymdToDay } from './wiki/calendar';
 import { isInsideDir } from './wiki/fsutil';
 import type { WikiDocsService } from './wiki/docService';
 import {
@@ -377,6 +379,15 @@ export class SnapshotService {
 // ---------------------------------------------------------------------------
 // 방송(main → 모든 창)
 
+/** 달력 범위 검사: 둘 다 날짜 · from ≤ to · MAX_RANGE_DAYS 이하 */
+function requireCalendarRange(value: unknown): CalendarRange {
+  const v = value && typeof value === 'object' ? (value as { from?: unknown; to?: unknown }) : null;
+  if (!v || !isValidYmd(v.from) || !isValidYmd(v.to)) throw new Error('잘못된 요청입니다: 달력 범위');
+  const days = (ymdToDay(v.to) as number) - (ymdToDay(v.from) as number);
+  if (days < 0 || days >= MAX_RANGE_DAYS) throw new Error('잘못된 요청입니다: 달력 범위');
+  return { from: v.from, to: v.to };
+}
+
 function broadcast(channel: string, payload: unknown, what: string): void {
   for (const win of BrowserWindow.getAllWindows()) {
     if (win.isDestroyed() || win.webContents.isDestroyed()) continue;
@@ -450,6 +461,11 @@ export function broadcastMailAnalysis(key: string): void {
 /** 메일 수집 상태(2.15단계 — 설정 › 메일 받기 칸) */
 export function broadcastMailCollect(status: MailCollectStatus): void {
   broadcast(IPC.mailCollect, status, '메일 수집 상태');
+}
+
+/** 달력이 새로 받아졌거나 주소가 바뀜 — 화면이 getCalendar 로 다시 읽는다 */
+export function broadcastCalendar(): void {
+  broadcast(IPC.calendarChanged, null, '달력 변경');
 }
 
 /** 지식 요약(문서 수·판단)이 바뀌었음을 알린다(3단계 — 포크). */
@@ -856,6 +872,10 @@ export interface IpcDeps {
   windows: WindowControl;
   // ---- 3단계(포크): 판단 대기함·맥락 리콜. 없으면 그 핸들러를 등록하지 않는다
   knowledge?: KnowledgeService;
+  // ---- 포크: 달력. 없으면 그 핸들러를 등록하지 않는다
+  calendar?: Pick<CalendarService, 'view' | 'setUrl'>;
+  /** 시험 모드면 루프백 http 주소도 허용(주소 검사용) */
+  testMode?: boolean;
   context?: Pick<ContextService, 'current'>;
   // ---- 2단계
   /** 필드·로그·메모에 쓰는 오늘(YYYY-MM-DD) */
@@ -1177,6 +1197,20 @@ export function registerIpc(deps: IpcDeps): void {
   };
 
   handle(IPC.getSnapshot, (): Snapshot => snapshots.current());
+
+  // ---- 포크: 달력 -----------------------------------------------------------------------
+  const { calendar } = deps;
+  if (calendar) {
+    handle(IPC.getCalendar, (_event, range): CalendarView => calendar.view(requireCalendarRange(range)));
+    handle(IPC.setCalendarUrl, (_event, kind, url): Promise<CalendarView['status']> => {
+      if (typeof kind !== 'string' || !(CALENDAR_KINDS as readonly string[]).includes(kind)) throw new Error('잘못된 요청입니다: 달력 종류');
+      if (url !== null) {
+        const problem = checkCalendarUrl(url, deps.testMode === true);
+        if (problem) throw new Error(problem);
+      }
+      return calendar.setUrl(kind as CalendarKind, url as string | null);
+    });
+  }
 
   // ---- 3단계(포크): 판단 대기함·맥락 리콜 -------------------------------------------------
   const { knowledge, context } = deps;

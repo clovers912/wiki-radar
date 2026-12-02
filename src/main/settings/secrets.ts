@@ -12,9 +12,15 @@ import { setAsideBroken, writeFileAtomic } from '../queue';
 import { errCode } from '../wiki/fsutil';
 
 export const SECRETS_FILE = 'secrets.bin';
-export const SECRET_KEYS: readonly SecretKey[] = ['mailIn.pass', 'mailOut.pass', 'ai.llmKey'];
-/** 값 한도: 비밀번호 256자, 키 512자 */
-const SECRET_MAX: Readonly<Record<SecretKey, number>> = { 'mailIn.pass': 256, 'mailOut.pass': 256, 'ai.llmKey': 512 };
+export const SECRET_KEYS: readonly SecretKey[] = ['mailIn.pass', 'mailOut.pass', 'ai.llmKey', 'calendar.work', 'calendar.personal'];
+/** 값 한도: 비밀번호 256자, 키 512자, 달력 주소 2048자 */
+const SECRET_MAX: Readonly<Record<SecretKey, number>> = {
+  'mailIn.pass': 256,
+  'mailOut.pass': 256,
+  'ai.llmKey': 512,
+  'calendar.work': 2048,
+  'calendar.personal': 2048,
+};
 const CONTROL_RE = /[\u0000-\u001f\u007f]/;
 
 export const SECRETS_BROKEN_PROBLEM = '저장된 비밀번호를 읽지 못했습니다 — 설정에서 다시 넣으세요';
@@ -31,7 +37,7 @@ export function isSecretKey(value: unknown): value is SecretKey {
 
 /** 비밀 값 검사. 문제가 있으면 한국어 문장(값은 문장에 넣지 않는다) */
 export function secretValueProblem(key: SecretKey, value: unknown): string | null {
-  const what = key === 'ai.llmKey' ? '키' : '비밀번호';
+  const what = key === 'ai.llmKey' ? '키' : key.startsWith('calendar.') ? '주소' : '비밀번호';
   if (typeof value !== 'string' || value === '') return `${what}를 넣으세요`;
   if (value.length > SECRET_MAX[key]) return `${what}가 너무 깁니다(${SECRET_MAX[key]}자까지)`;
   if (CONTROL_RE.test(value)) return `${what}에 쓸 수 없는 글자(줄바꿈·제어 문자)가 있습니다`;
