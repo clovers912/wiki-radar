@@ -18,6 +18,8 @@ node scripts/shot.mjs --today 2026-09-23 --sample-queue --context "EXCEL.EXE|한
 ## 구조
 
 - `src/main/` 메인 프로세스(Node). **파일에 손대는 코드는 여기에만 둔다.** `src/main/wiki/`는 electron을 import하지 않는 순수 모듈(vitest로 시험).
+- `src/main/calendar/` 달력(구글 캘린더 비공개 iCal 주소 두 개 → 캐시·ICS 해석·위키 사본 `_private/mgmt/달력.md`). 주소는 SecretStore 에만 두고 로그·IPC 응답에 싣지 않는다. 바깥 요청은 그 두 주소로의 GET 하나뿐.
+- `src/main/mine/` 메일 현황(수집기가 쓴 `mine.json` + 「회신:」 할 일 줄 → 내 몫·회신 대기). `mine.json` 은 읽기만, 「확인함」은 앱 소유 파일에 따로.
 - `src/preload/` contextBridge로 `window.radar`(`RadarAPI`)만 노출.
 - `src/renderer/` React 화면. Node·파일 접근 없음. `window.radar`만 쓴다.
 - `src/shared/` 세 쪽이 공유하는 타입·상수. 순수 타입/상수만.
