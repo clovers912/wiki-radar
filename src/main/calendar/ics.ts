@@ -56,13 +56,19 @@ export function parseIcs(text: string, kind: CalendarKind, range: CalendarRange)
     else if (ev.isRecurring()) masters.set(ev.uid, ev);
     else singles.push(ev);
   }
-  for (const ex of exceptions) masters.get(ex.uid)?.relateException(ex);
+  for (const ex of exceptions) {
+    const master = masters.get(ex.uid);
+    if (master) master.relateException(ex);
+    else singles.push(ex); // 원본이 없는 옮긴 회차는 단독 일정으로 낸다
+  }
 
   const out: CalEvent[] = [];
   const push = (uid: string, title: string, s: Point, endPoint: Point | null, endIsDate: boolean, recurring: boolean): boolean => {
     let end = s.ymd;
     if (endPoint) {
-      end = endIsDate ? addDays(endPoint.ymd, -1) : endPoint.ymd; // 종일 DTEND 는 배타
+      // 종일 DTEND 는 배타, 시각 일정이 다음 날 00:00 에 끝나면 마지막 순간은 전날이다
+      const exclusive = endIsDate || endPoint.time === '00:00';
+      end = exclusive ? addDays(endPoint.ymd, -1) : endPoint.ymd;
       if ((ymdToDay(end) ?? 0) < (ymdToDay(s.ymd) ?? 0)) end = s.ymd;
     }
     if (!overlaps(s.ymd, end, range)) return false;

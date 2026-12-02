@@ -46,6 +46,27 @@ describe('parseIcs', () => {
     expect(e.time).toBeUndefined();
   });
 
+  it('non-local TZID converts to local date', () => {
+    const [e] = find('뉴욕 회의');
+    expect(e.start).toBe('2026-12-17');
+    expect(e.time).toBe('01:00');
+    const [w] = find('뉴욕 반복');
+    expect(w.start).toBe('2026-12-17');
+    expect(w.time).toBe('01:00');
+    expect(w.recurring).toBe(true);
+  });
+
+  it('timed event ending at midnight stays on its last day', () => {
+    const [e] = find('자정 끝');
+    expect(e.start).toBe('2026-12-18');
+    expect(e.end).toBe('2026-12-18');
+  });
+
+  it('recurrence-id without master becomes a single event', () => {
+    const [e] = find('원본 없는 회차');
+    expect(e.start).toBe('2026-12-21');
+  });
+
   it('range clips', () => {
     const ev = find('연말 마감 주간', { from: '2027-01-01', to: '2027-01-31' });
     expect(ev).toHaveLength(1);
@@ -58,12 +79,11 @@ describe('parseIcs', () => {
   it('occurrence cap', () => {
     const ics = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:daily@test', 'DTSTAMP:20261101T000000Z',
-      'DTSTART;VALUE=DATE:20200101', 'DTEND;VALUE=DATE:20200102', 'RRULE:FREQ=DAILY', 'SUMMARY:매일',
+      'DTSTART:20260101T000000Z', 'DTEND:20260101T003000Z', 'RRULE:FREQ=HOURLY', 'SUMMARY:매시간',
       'END:VEVENT', 'END:VCALENDAR',
     ].join('\r\n');
     const ev = parseIcs(ics, 'work', { from: '2026-01-01', to: '2027-02-04' });
-    expect(ev.length).toBeGreaterThan(0);
-    expect(ev.length).toBeLessThanOrEqual(MAX_OCCURRENCES);
+    expect(ev).toHaveLength(MAX_OCCURRENCES);
   });
 
   it('sorts by start, time, title and tags kind/id', () => {
