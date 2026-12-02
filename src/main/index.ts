@@ -360,7 +360,11 @@ function start(): void {
     : null;
   // 위키 사본(_private/mgmt/달력.md): 받기를 마칠 때마다. 볼트가 없거나 두 주소 모두 없으면 쓰지 않는다
   function updateCalendarMirror(): void {
-    if (!calendarService || wikiLocation.source === 'none') return;
+    if (!calendarService) return;
+    if (wikiLocation.source === 'none') {
+      calendarService.setMirrorProblem(undefined);
+      return;
+    }
     const st = calendarService.status();
     if (!st.work.set && !st.personal.set) {
       calendarService.setMirrorProblem(undefined);

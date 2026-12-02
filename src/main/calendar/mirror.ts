@@ -66,11 +66,24 @@ function readState(stateFile: string): string | undefined {
   }
 }
 
-export function writeMirror(o: { vaultRoot: string; stateFile: string; text: string; now: Date }): { written: boolean; problem?: string } {
+export function writeMirror(o: {
+  vaultRoot: string;
+  stateFile: string;
+  text: string;
+  now: Date;
+  /** 시험용 — 읽은 뒤 쓰기 직전 확인 전에 불린다 */
+  beforeWriteHook?: () => void;
+}): { written: boolean; problem?: string } {
   const target = path.join(o.vaultRoot, ...MIRROR_REL.split('/'));
   const newHash = contentHash(o.text);
+  const saveState = (): void => {
+    try {
+      writeFileAtomic(o.stateFile, Buffer.from(JSON.stringify({ hash: newHash }), 'utf8'));
+    } catch {
+      // 파일은 이미 맞다 — 상태는 다음 갱신에서 (파일 해시 == 새 해시) 로 복구된다
+    }
+  };
   try {
-    // 쓰기 직전 확인 — 이 아래로 쓰기까지 다른 일을 끼우지 않는다
     let old: Buffer | null = null;
     try {
       old = fs.readFileSync(target);
@@ -79,8 +92,11 @@ export function writeMirror(o: { vaultRoot: string; stateFile: string; text: str
     }
     if (old !== null) {
       const cur = contentHash(old.toString('utf8'));
+      if (cur === newHash) {
+        if (readState(o.stateFile) !== newHash) saveState(); // 쓰기 중 끊긴 뒤의 복구
+        return { written: false };
+      }
       if (cur !== readState(o.stateFile)) return { written: false, problem: EDITED };
-      if (cur === newHash) return { written: false };
       const base = path.join(o.vaultRoot, ...BACKUP_ROOT.split('/'), backupStamp(o.now));
       let dir = base;
       for (let n = 2; fs.existsSync(dir); n++) dir = `${base}-${n}`;
@@ -88,8 +104,19 @@ export function writeMirror(o: { vaultRoot: string; stateFile: string; text: str
       fs.mkdirSync(path.dirname(dst), { recursive: true });
       fs.writeFileSync(dst, old);
     }
+    o.beforeWriteHook?.();
+    // 쓰기 직전 다시 확인 — 읽은 뒤 누가(옵시디언 저장 등) 바꿨으면 쓰지 않는다
+    let again: Buffer | null = null;
+    try {
+      again = fs.readFileSync(target);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+    }
+    if ((old === null) !== (again === null) || (old !== null && again !== null && !old.equals(again))) {
+      return { written: false, problem: EDITED };
+    }
     writeFileAtomic(target, Buffer.from(o.text, 'utf8'));
-    writeFileAtomic(o.stateFile, Buffer.from(JSON.stringify({ hash: newHash }), 'utf8'));
+    saveState();
     return { written: true };
   } catch (err) {
     const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;

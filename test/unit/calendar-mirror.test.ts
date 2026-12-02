@@ -103,4 +103,24 @@ describe('writeMirror', () => {
     expect(fs.readFileSync(bak, 'utf8')).toBe(old);
     expect(fs.readFileSync(file(), 'utf8')).toContain('뉴스레터 배포2');
   });
+
+  it('파일은 새 내용인데 상태만 옛 해시면 복구한다(쓰기 중 끊김)', () => {
+    writeMirror({ vaultRoot: vault, stateFile, text: text(), now: NOW });
+    fs.writeFileSync(file(), text('2'));
+    const r = writeMirror({ vaultRoot: vault, stateFile, text: text('2'), now: NOW });
+    expect(r).toEqual({ written: false });
+    // 복구 뒤에는 정상 갱신이 된다
+    expect(writeMirror({ vaultRoot: vault, stateFile, text: text('3'), now: NOW })).toEqual({ written: true });
+  });
+
+  it('읽은 뒤 쓰기 직전에 파일이 바뀌면 덮어쓰지 않는다', () => {
+    writeMirror({ vaultRoot: vault, stateFile, text: text(), now: NOW });
+    const r = writeMirror({
+      vaultRoot: vault, stateFile, text: text('2'), now: NOW,
+      beforeWriteHook: () => fs.appendFileSync(file(), '- 옵시디언 저장\n'),
+    });
+    expect(r).toEqual({ written: false, problem: '달력.md 를 손으로 고친 흔적이 있어 덮어쓰지 않았습니다' });
+    expect(fs.readFileSync(file(), 'utf8')).toContain('옵시디언 저장');
+    expect(fs.readFileSync(file(), 'utf8')).not.toContain('뉴스레터 배포2');
+  });
 });

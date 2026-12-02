@@ -153,6 +153,10 @@ export class CalendarService {
       if (await this.fetchOne(kind, url)) changed = true;
     }
     if (changed) this.deps.onChange?.();
+    this.runAfterRefresh();
+  }
+
+  private runAfterRefresh(): void {
     try {
       this.deps.afterRefresh?.();
     } catch (err) {
@@ -205,6 +209,7 @@ export class CalendarService {
         // 못 지워도 주소가 없으면 view 가 읽지 않는다
       }
       this.deps.onChange?.();
+      this.runAfterRefresh(); // 지운 쪽 일정이 사본에 남지 않게
       return this.status();
     }
     this.deps.secrets.set(SECRET_OF[kind], url);
