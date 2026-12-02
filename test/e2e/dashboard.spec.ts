@@ -2,6 +2,7 @@
 // 주간 할 일 추가·완료(주간 파일이 생기고 할 일 화면엔 안 잡힘) · 날짜 한 번 누르기 = 주 고르기 · 업무/개인 켜고 끄기 기억 ·
 // 위키 메뉴 숨김 · 인사 띠 · 업무딸깍 화면. 바깥(뉴스·날씨)에는 나가지 않는다(시험 모드 차단). 먼저 `npm run package`.
 import fs from 'node:fs';
+import path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { CALENDAR_ENABLED, WIKI_MENU_ENABLED } from '../../src/shared/fork';
 import { closeApp, launchSandboxApp, windowByMode, windowVisibility, type WikiSandbox } from './app';
@@ -61,6 +62,17 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
     await expect(full.locator('.cal-row[data-selweek="true"] [data-date="2026-12-16"]')).toHaveCount(1);
     await full.getByTestId('weekly-this-week').click();
     await expect(full.getByTestId('weekly-panel')).toHaveAttribute('data-monday', '2026-12-07');
+  });
+
+  test('날짜 두 번 누르기 · 「+」 → 구글 캘린더 입력 화면(그 날짜, 제목 비움)', async () => {
+    const log = path.join(sandbox.data, 'open-log.jsonl');
+    const opened = (): string => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '');
+    await full.locator('[data-testid="cal-day"][data-date="2026-12-22"]').dblclick({ position: { x: 10, y: 60 } });
+    await expect.poll(opened).toContain('calendar.google.com/calendar/render?action=TEMPLATE&text=&dates=20261222/20261223');
+    await expect(full.getByTestId('cal-error')).toHaveCount(0);
+    await full.locator('[data-testid="cal-day"][data-date="2026-12-23"]').hover();
+    await full.locator('[data-testid="cal-day"][data-date="2026-12-23"]').getByTestId('cal-add').click();
+    await expect.poll(opened).toContain('dates=20261223/20261224');
   });
 
   test('업무 끄기 → 버튼 눌림 꺼짐 · 다시 켜기', async () => {

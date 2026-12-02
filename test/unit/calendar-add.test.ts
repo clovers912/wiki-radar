@@ -48,9 +48,12 @@ describe('googleAddUrl', () => {
 });
 
 describe('checkAddInput', () => {
+  it('빈 제목은 날짜만 여는 요청으로 받는다(대시보드 날짜 더블클릭·「+」)', () => {
+    expect(checkAddInput('', '2026-12-31')).toEqual({ title: '', date: '2026-12-31' });
+    expect(checkAddInput('   ', '2026-12-31')).toEqual({ title: '', date: '2026-12-31' });
+    expect(checkAddInput('', 'nope')).toBeNull();
+  });
   it('checkAddInput rejects', () => {
-    expect(checkAddInput('', '2026-12-31')).toBeNull();
-    expect(checkAddInput('   ', '2026-12-31')).toBeNull();
     expect(checkAddInput('제목', '2026-13-01')).toBeNull();
     expect(checkAddInput(5, '2026-12-31')).toBeNull();
     expect(checkAddInput('제목', 20261231)).toBeNull();
@@ -119,7 +122,7 @@ describe('addToCalendar IPC', () => {
   });
 
   it('addToCalendar refuses bad input without opening', async () => {
-    expect((await call('', '2026-12-31')).ok).toBe(false);
+    expect((await call(5, '2026-12-31')).ok).toBe(false);
     expect((await call('제목', '2026-02-30')).ok).toBe(false);
     expect(opened).toEqual([]);
   });

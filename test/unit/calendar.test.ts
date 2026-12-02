@@ -236,8 +236,8 @@ describe('공휴일 표 범위', () => {
     const soon = holidayTableWarning(holidays, addDays(last, -HOLIDAY_TABLE_LEAD_DAYS + 1));
     expect(soon).toContain(last);
     expect(soon).toMatch(/공휴일 표.*까지만 있음/);
-    // 표 밖(2027-03-02): 삼일절이 영업일로 계산되는 상태 — 경고가 그 사실을 알린다
-    expect(holidayTableWarning(holidays, '2027-03-02')).toContain(last);
+    // 표 밖(마지막 날 다음 날): 그 뒤 공휴일이 영업일로 계산되는 상태 — 경고가 그 사실을 알린다
+    expect(holidayTableWarning(holidays, addDays(last, 1))).toContain(last);
     expect(holidayTableWarning([], '2026-09-23')).toMatch(/비어 있음/);
   });
 });
