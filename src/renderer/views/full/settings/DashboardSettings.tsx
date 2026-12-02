@@ -24,6 +24,15 @@ export function DashboardSettings({ notify, panelId, tabId, onDirty }: Dashboard
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ where: string; text: string } | null>(null);
 
+  // 목록에서 사라진 툴의 이름 초안은 버린다(지운 뒤 「저장 안 함」이 남지 않게)
+  const liveIds = settings?.tools.map((t) => t.id).join('|') ?? '';
+  useEffect(() => {
+    const ids = new Set(liveIds.split('|'));
+    setToolNames((m) => {
+      const keep = Object.fromEntries(Object.entries(m).filter(([id]) => ids.has(id)));
+      return Object.keys(keep).length === Object.keys(m).length ? m : keep;
+    });
+  }, [liveIds]);
   const dirty = (name !== null && name !== settings?.greetingName) || kw.trim() !== '' || Object.keys(toolNames).length > 0;
   useEffect(() => {
     onDirty(dirty);
@@ -280,6 +289,9 @@ export function DashboardSettings({ notify, panelId, tabId, onDirty }: Dashboard
                 툴 추가
               </button>
             </div>
+            <p className="dash-note" data-testid="dash-tool-note">
+              .exe · .bat · .cmd · .ps1 · .lnk 를 등록할 수 있습니다. .ps1 은 이 PC 의 PowerShell 실행 정책이 막으면 창이 잠깐 떴다 닫힙니다 — 그때는 .bat 으로 감싸 등록하세요.
+            </p>
             {bad('tool')}
           </div>
         </>

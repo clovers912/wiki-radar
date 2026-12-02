@@ -500,3 +500,6 @@
   padding: 16px 18px;
   box-shadow: var(--shadow);
 }
+
+/* 두 줄로 넘어가는 일정 칩 — 글자를 왼쪽으로 */
+.dash .cal-ev-title { text-align: left; flex: 1; min-width: 0; }

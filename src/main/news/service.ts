@@ -98,7 +98,11 @@ export class NewsService {
     }
   }
 
+  /** 갱신 세대 — 키워드를 바꿔 새로 받는 사이 늦게 끝난 옛 갱신이 캐시를 덮지 않게 */
+  private generation = 0;
+
   async refresh(): Promise<void> {
+    const mine = ++this.generation;
     const keywords = this.deps.keywords();
     if (keywords.length === 0) {
       this.problem = undefined;
@@ -116,6 +120,7 @@ export class NewsService {
         }
       }),
     );
+    if (mine !== this.generation) return; // 더 새 갱신이 있다
     const okLists = results.filter((r): r is NonNullable<typeof r> => r !== null);
     if (okLists.length === 0) {
       this.problem = NEWS_PROBLEM; // 모두 실패 — 캐시는 그대로

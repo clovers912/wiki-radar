@@ -39,6 +39,9 @@ const CARRY_MARK_FAILED = '지난주 파일에 넘김 표시를 남기지 못했
 /** 변환 함수가 줄 수 없는 경우 */
 class Refuse extends Error {}
 
+const NOT_UTF8 = '주간 파일이 UTF-8 이 아니라 고치지 않았습니다 — 옵시디언에서 UTF-8 로 다시 저장하세요';
+const OUTSIDE = '주간 파일이 위키 폴더 밖(링크)을 가리켜 쓰지 않았습니다';
+
 type Transform = (lines: string[] | null) => string[];
 
 function splitLines(text: string): string[] {
@@ -212,7 +215,10 @@ export class WeeklyService {
   private writeWeek(week: WeekRef, transform: Transform): string | null {
     const target = this.abs(week);
     try {
+      this.refuseOutsideVault(target);
       const old = readOrNull(target);
+      // UTF-8 이 아닌 바이트(CP949 저장 등)가 있으면 다시 인코딩하면서 다른 줄이 바뀐다 — 쓰지 않는다
+      if (old !== null && !Buffer.from(old.toString('utf8'), 'utf8').equals(old)) throw new Refuse(NOT_UTF8);
       const oldLines = old === null ? null : splitLines(old.toString('utf8'));
       const outLines = transform(oldLines);
       const next = Buffer.from(outLines.join('\n'), 'utf8');
@@ -228,6 +234,22 @@ export class WeeklyService {
       if (err instanceof Refuse) return err.message;
       return `주간 파일을 쓰지 못했습니다${codeOf(err)}`;
     }
+  }
+
+  /** 주간 파일·그 위 폴더가 링크(정션·심볼릭)라 볼트 밖을 가리키면 거부한다 — wiki/writeback 과 같은 원칙 */
+  private refuseOutsideVault(target: string): void {
+    try {
+      if (fs.lstatSync(target).isSymbolicLink()) throw new Refuse(OUTSIDE);
+    } catch (err) {
+      if (err instanceof Refuse) throw err;
+      // 아직 없는 파일은 괜찮다
+    }
+    let dir = path.dirname(target);
+    while (!fs.existsSync(dir) && dir !== path.dirname(dir)) dir = path.dirname(dir);
+    const realVault = fs.realpathSync.native(this.deps.vaultRoot);
+    const realDir = fs.realpathSync.native(dir);
+    const rel = path.relative(realVault.toLowerCase(), realDir.toLowerCase());
+    if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Refuse(OUTSIDE);
   }
 
   private backup(week: WeekRef, old: Buffer): void {
@@ -335,6 +357,10 @@ function insertBeforeFirstCheck(lines: string[] | null, week: WeekRef, texts: st
   const first = lines.findIndex((l) => splitCheckLine(l) !== null);
   const out = lines.slice();
   if (first >= 0) {
+    if (first === 0 && out[0].startsWith('\uFEFF') && add.length) {
+      out[0] = out[0].slice(1);
+      add[0] = `\uFEFF${add[0]}`;
+    }
     out.splice(first, 0, ...add);
     return out;
   }

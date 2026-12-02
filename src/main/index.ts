@@ -892,16 +892,36 @@ function start(): void {
       if (!current.startsWith('https://')) throw new Error('blocked');
       const res = await fetch(current, { signal, redirect: 'manual' });
       if (res.status >= 300 && res.status < 400) {
+        await res.body?.cancel().catch(() => undefined);
         const next = opt.follow(current, res.headers.get('location'));
         if (!next) throw new Error('blocked redirect');
         current = next;
         continue;
       }
-      if (res.status !== 200) throw new Error(`HTTP${res.status}`);
-      if (Number(res.headers.get('content-length') ?? '0') > opt.maxBytes) throw new Error('too large');
-      const buf = Buffer.from(await res.arrayBuffer());
-      if (buf.length > opt.maxBytes) throw new Error('too large');
-      return buf.toString('utf8');
+      if (res.status !== 200) {
+        await res.body?.cancel().catch(() => undefined);
+        throw new Error(`HTTP${res.status}`);
+      }
+      if (Number(res.headers.get('content-length') ?? '0') > opt.maxBytes) {
+        await res.body?.cancel().catch(() => undefined);
+        throw new Error('too large');
+      }
+      // 받는 도중에도 상한을 센다(content-length 가 없거나 틀린 응답)
+      const chunks: Buffer[] = [];
+      let total = 0;
+      const reader = res.body?.getReader();
+      if (!reader) return '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > opt.maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw new Error('too large');
+        }
+        chunks.push(Buffer.from(value));
+      }
+      return Buffer.concat(chunks).toString('utf8');
     }
     throw new Error('redirects');
   }

@@ -24,6 +24,14 @@ export function useDashboardPiece<T>(kind: DashboardEventKind, load: (api: Radar
   const seq = useRef(0);
   const loadRef = useRef(load);
   loadRef.current = load;
+  // deps 세대 — run 이 시작할 때와 끝날 때가 다르면(다른 주를 고름) 옛 결과를 버린다
+  const gen = useRef(0);
+  const depsKey = JSON.stringify(deps);
+  const lastKey = useRef(depsKey);
+  if (lastKey.current !== depsKey) {
+    lastKey.current = depsKey;
+    gen.current++;
+  }
 
   useEffect(() => {
     if (!CALENDAR_ENABLED) return;
@@ -72,13 +80,19 @@ export function useDashboardPiece<T>(kind: DashboardEventKind, load: (api: Radar
     const api = getRadar();
     const p = api ? call(api) : undefined;
     if (!p) return;
+    const started = gen.current;
     try {
       const v = await p;
+      if (started !== gen.current) {
+        // 그사이 다른 주로 옮겼다 — 지금 주를 다시 읽는다
+        setTick((n) => n + 1);
+        return;
+      }
       seq.current++;
       setValue(v);
       setError(null);
     } catch (err) {
-      setError(errorText(err));
+      if (started === gen.current) setError(errorText(err));
     }
   }, []);
   return { value, error, set, setError, reload, run };

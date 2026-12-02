@@ -143,3 +143,6 @@
 .dash-tool-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dash-flip { transform: rotate(180deg); }
 .dash-danger { background: var(--rose-ink); color: #fff; }
+
+/* 업무딸깍 등록 안내(실행 정책) */
+.dash-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-2); line-height: 1.5; }

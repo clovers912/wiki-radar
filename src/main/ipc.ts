@@ -1256,6 +1256,7 @@ export function registerIpc(deps: IpcDeps): void {
     handle(IPC.getPending, (): PendingItem[] => knowledge.pending());
 
     handle(IPC.decidePending, (_event, id, decision): Promise<PendingItem[]> => {
+      requireWikiMenuEnabled(deps.wikiMenuEnabled ?? WIKI_MENU_ENABLED);
       const pendingId = requireString(id, 'id', MAX_PENDING_ID_LENGTH);
       if (typeof decision !== 'string') throw new Error('잘못된 요청입니다: decision 값이 문자열이 아닙니다');
       if (decision.length > MAX_NOTE_LENGTH) throw new Error(`결정 내용은 ${MAX_NOTE_LENGTH}자까지 쓸 수 있습니다`);
@@ -1563,6 +1564,7 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle(IPC.runReflect, (): ReflectRun => {
     refuseIfWikiNone();
+    requireWikiMenuEnabled(deps.wikiMenuEnabled ?? WIKI_MENU_ENABLED);
     return deps.reflect.start();
   });
 

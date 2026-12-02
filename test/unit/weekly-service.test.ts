@@ -272,3 +272,22 @@ describe('할 일 화면에 안 잡힌다(설계 §5.3)', () => {
     expect(texts).not.toContain('끝낸 주간 일');
   });
 });
+
+describe('쓰기 안전(리뷰 반영)', () => {
+  it('UTF-8 이 아닌 주간 파일은 고치지 않고 이유를 돌려준다', () => {
+    const bad = Buffer.concat([Buffer.from('# 12월 2주차\n\n- [ ] 가\n', 'utf8'), Buffer.from([0xc7, 0xd1, 0x0a])]);
+    put('2026-12-07', bad);
+    const v = svc.setDone('2026-12-07', { line: 2, text: '가' }, true);
+    expect(v.problem).toMatch(/UTF-8/);
+    expect(fs.readFileSync(fileOf('2026-12-07')).equals(bad)).toBe(true);
+  });
+
+  it('첫 줄이 BOM 붙은 체크 줄이면 가져온 줄 앞으로 BOM 이 옮겨 가 파일 맨 앞에 남는다', () => {
+    put('2026-11-30', '# 12월 1주차\n\n- [ ] 남은 일\n');
+    put('2026-12-07', '\uFEFF- [ ] 이번 일\n');
+    svc.carry('2026-12-07', [{ line: 2, text: '남은 일' }]);
+    const t = read('2026-12-07');
+    expect(t.startsWith('\uFEFF- [ ] 남은 일')).toBe(true);
+    expect(t.indexOf('\uFEFF', 1)).toBe(-1);
+  });
+});

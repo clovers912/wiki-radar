@@ -1435,10 +1435,14 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
           onOpenSetup={() => choosePage('setup')}
           onOpenMailSettings={() => openSettingsTab('mailOut')}
           queueItems={queue.items}
-          onOpenQueue={() => {
-            setPage('queue');
-            setQueueFocus((n) => n + 1);
-          }}
+          onOpenQueue={
+            WIKI_MENU_ENABLED
+              ? () => {
+                  setPage('queue');
+                  setQueueFocus((n) => n + 1);
+                }
+              : undefined
+          }
           notify={notify}
         />
       ) : page === 'voc' ? (

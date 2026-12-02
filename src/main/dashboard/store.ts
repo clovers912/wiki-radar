@@ -34,7 +34,10 @@ function normalize(raw: unknown, seed: DashboardSettings): StoredFile | null {
   const show = (o.show ?? {}) as Record<string, unknown>;
   const out: StoredFile = {
     greetingName: typeof o.greetingName === 'string' ? o.greetingName : seed.greetingName,
-    newsKeywords: Array.isArray(o.newsKeywords) && o.newsKeywords.every((k) => typeof k === 'string') ? (o.newsKeywords as string[]) : seed.newsKeywords,
+    newsKeywords:
+      Array.isArray(o.newsKeywords) && o.newsKeywords.every((k) => typeof k === 'string')
+        ? [...new Set(o.newsKeywords as string[])]
+        : seed.newsKeywords,
     studyDir: typeof o.studyDir === 'string' ? o.studyDir : seed.studyDir,
     tools,
     show: {
