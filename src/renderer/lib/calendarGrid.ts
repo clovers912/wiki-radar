@@ -8,9 +8,9 @@ export interface GridDay {
   inMonth: boolean;
   today: boolean;
   holiday?: string;
-  /** 칸에 보일 일정(최대 maxPerDay 건) */
+  /** 칸에 보일 일정(maxPerDay 건 — 하나만 넘치면 maxPerDay+1 건 모두) */
   events: CalEvent[];
-  /** 칸에 못 넣은 일정 수(「+N」) */
+  /** 칸에 못 넣은 일정 수(「+N」, 0 또는 2 이상) */
   more: number;
 }
 
@@ -99,12 +99,14 @@ export function buildMonthGrid(
     for (let i = 0; i < 7; i++) {
       const date = fromDay(d + i);
       const all = (byDay.get(d + i) ?? []).slice().sort(compareInDay);
+      // 하나만 넘치면 「+1」 줄 대신 그 일정을 그대로 보인다 — 둘 이상 넘칠 때만 줄인다
+      const shown = all.length <= limit + 1 ? all : all.slice(0, limit);
       const day: GridDay = {
         date,
         inMonth: date.startsWith(prefix),
         today: date === today,
-        events: all.slice(0, limit),
-        more: Math.max(0, all.length - limit),
+        events: shown,
+        more: all.length - shown.length,
       };
       const h = holidayName.get(date);
       if (h !== undefined) day.holiday = h;

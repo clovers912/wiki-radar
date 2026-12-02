@@ -16,18 +16,26 @@ export interface CalendarSettingsProps {
   onDirty: (dirty: boolean) => void;
 }
 
-type Draft = { kind: CalendarKind; value: string } | null;
+/** 칸마다의 초안(열려 있으면 값, 닫혀 있으면 없음) — 한 칸을 고치다 다른 칸을 열어도 입력이 남는다 */
+type Drafts = Partial<Record<CalendarKind, string>>;
 
 export function CalendarSettings({ today, notify, panelId, tabId, onDirty }: CalendarSettingsProps): ReactElement {
   // 상태만 본다 — 범위는 오늘 하루
   const { view, error, reload } = useCalendarRange({ from: today, to: today });
-  const [draft, setDraft] = useState<Draft>(null);
+  const [drafts, setDrafts] = useState<Drafts>({});
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<{ kind: CalendarKind; text: string } | null>(null);
 
   useEffect(() => {
-    onDirty(draft !== null && draft.value !== '');
-  }, [draft, onDirty]);
+    onDirty(Object.values(drafts).some((v) => v !== undefined && v !== ''));
+  }, [drafts, onDirty]);
+  const setDraft = (kind: CalendarKind, value: string | undefined): void =>
+    setDrafts((prev) => {
+      const next = { ...prev };
+      if (value === undefined) delete next[kind];
+      else next[kind] = value;
+      return next;
+    });
 
   const save = async (kind: CalendarKind, url: string | null): Promise<void> => {
     const api = getRadar();
@@ -36,7 +44,7 @@ export function CalendarSettings({ today, notify, panelId, tabId, onDirty }: Cal
     setProblem(null);
     try {
       await api.setCalendarUrl(kind, url);
-      setDraft(null);
+      setDraft(kind, undefined);
       notify(url === null ? `${CALENDAR_LABEL[kind]} 달력 주소를 지웠습니다` : `${CALENDAR_LABEL[kind]} 달력 주소를 저장했습니다`);
     } catch (err) {
       setProblem({ kind, text: errorText(err) });
@@ -59,7 +67,8 @@ export function CalendarSettings({ today, notify, panelId, tabId, onDirty }: Cal
       )}
       {CALENDAR_KINDS.map((kind) => {
         const s = view?.status[kind];
-        const editing = draft?.kind === kind;
+        const draft = drafts[kind];
+        const editing = draft !== undefined;
         const id = `cal-url-${kind}`;
         const since = sinceText(s?.fetchedAt, new Date());
         return (
@@ -79,7 +88,7 @@ export function CalendarSettings({ today, notify, panelId, tabId, onDirty }: Cal
                   data-testid="cal-url-change"
                   disabled={saving}
                   onClick={() => {
-                    setDraft({ kind, value: '' });
+                    setDraft(kind, '');
                     setProblem(null);
                   }}
                 >
@@ -99,7 +108,7 @@ export function CalendarSettings({ today, notify, panelId, tabId, onDirty }: Cal
                 className="sv-field-row"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (draft.value.trim() !== '') void save(kind, draft.value.trim());
+                  if (draft.trim() !== '') void save(kind, draft.trim());
                 }}
               >
                 <input
@@ -110,16 +119,16 @@ export function CalendarSettings({ today, notify, panelId, tabId, onDirty }: Cal
                   spellCheck={false}
                   autoFocus
                   data-testid="cal-url-input"
-                  value={draft.value}
+                  value={draft}
                   disabled={saving}
                   aria-invalid={problem?.kind === kind ? true : undefined}
-                  onChange={(e) => setDraft({ kind, value: e.target.value })}
+                  onChange={(e) => setDraft(kind, e.target.value)}
                 />
-                <button type="submit" className="btn btn--primary" data-testid="cal-url-save" disabled={saving || draft.value.trim() === ''}>
+                <button type="submit" className="btn btn--primary" data-testid="cal-url-save" disabled={saving || draft.trim() === ''}>
                   <IconCheck size={16} />
                   저장
                 </button>
-                <button type="button" className="link-btn" data-testid="cal-url-cancel" disabled={saving} onClick={() => setDraft(null)}>
+                <button type="button" className="link-btn" data-testid="cal-url-cancel" disabled={saving} onClick={() => setDraft(kind, undefined)}>
                   그대로 두기
                 </button>
               </form>

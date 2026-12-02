@@ -46,7 +46,9 @@ export interface CalendarPageProps {
 }
 
 export function CalendarPage({ today, onOpenSettings }: CalendarPageProps): ReactElement {
-  const [month, setMonth] = useState(() => monthOf(today));
+  // 사람이 ‹ › 로 고른 달. 고르지 않았으면(null) 오늘의 달을 따른다 — 스냅샷이 늦게 와 오늘이 바뀌어도(시험 시계·자정) 맞는 달
+  const [chosen, setChosen] = useState<string | null>(null);
+  const month = chosen ?? monthOf(today);
   const { view, error } = useCalendar(month);
   const events = view?.events;
   const holidays = view?.holidays;
@@ -67,13 +69,13 @@ export function CalendarPage({ today, onOpenSettings }: CalendarPageProps): Reac
             {monthTitle(month)}
           </h1>
           <div className="cal-nav" role="group" aria-label="달 옮기기">
-            <button type="button" className="icon-btn" data-testid="cal-prev" aria-label="지난달" onClick={() => setMonth((m) => shiftMonth(m, -1))}>
+            <button type="button" className="icon-btn" data-testid="cal-prev" aria-label="지난달" onClick={() => setChosen(shiftMonth(month, -1))}>
               ‹
             </button>
-            <button type="button" className="btn btn--secondary" data-testid="cal-today" onClick={() => setMonth(monthOf(today))}>
+            <button type="button" className="btn btn--secondary" data-testid="cal-today" onClick={() => setChosen(null)}>
               오늘
             </button>
-            <button type="button" className="icon-btn" data-testid="cal-next" aria-label="다음 달" onClick={() => setMonth((m) => shiftMonth(m, 1))}>
+            <button type="button" className="icon-btn" data-testid="cal-next" aria-label="다음 달" onClick={() => setChosen(shiftMonth(month, 1))}>
               ›
             </button>
           </div>
@@ -104,7 +106,8 @@ export function CalendarPage({ today, onOpenSettings }: CalendarPageProps): Reac
             </button>
           </div>
         )}
-        <MonthGrid weeks={weeks} allOf={(date) => full.get(date) ?? []} />
+        {/* 달마다 새로 그린다 — 펼친 「+N」 목록이 다른 달로 따라가지 않게 */}
+        <MonthGrid key={month} weeks={weeks} allOf={(date) => full.get(date) ?? []} />
       </div>
       {/* 오른쪽 열: 메일 현황 자리(설계 §5.6) — 나중 작업이 채운다 */}
       <div className="cal-side" data-testid="cal-side" />

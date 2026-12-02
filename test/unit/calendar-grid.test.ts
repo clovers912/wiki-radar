@@ -66,6 +66,13 @@ describe('buildMonthGrid', () => {
     expect(todays.map((d) => d.date)).toEqual(['2026-12-14']);
   });
 
+  it('하나만 넘치면 「+1」 대신 그 일정을 보인다 — 둘 이상 넘칠 때만 줄인다', () => {
+    const at = (n: number) => cell(buildMonthGrid('2026-12', Array.from({ length: n }, (_, i) => ev(`e${i}`, '2026-12-19')), [], '2026-12-14', 3), '2026-12-19')!;
+    expect([at(3).events.length, at(3).more]).toEqual([3, 0]);
+    expect([at(4).events.length, at(4).more]).toEqual([4, 0]);
+    expect([at(5).events.length, at(5).more]).toEqual([3, 2]);
+  });
+
   it('칸 안은 종일 먼저, 그다음 시각 순', () => {
     const events = [ev('late', '2026-12-16', '2026-12-16', '15:00'), ev('allday', '2026-12-16'), ev('early', '2026-12-16', '2026-12-16', '09:30')];
     const day = cell(buildMonthGrid('2026-12', events, [], '2026-12-14', 5), '2026-12-16')!;

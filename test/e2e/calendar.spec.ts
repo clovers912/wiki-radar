@@ -100,6 +100,11 @@ test.describe('달력 — 한 달 화면 · 설정 · 사이드바', () => {
     await work.getByTestId('cal-url-save').click();
     await expect(work.getByTestId('cal-url-problem')).toContainText('https://');
     await expect(work.getByTestId('cal-url-problem')).not.toContainText('secret-path');
+    // 칸마다 초안 — 업무 칸에 적어 둔 채 개인 칸을 열어도 업무 입력이 남는다
+    const personal = full.getByTestId('cal-url-personal');
+    await personal.getByTestId('cal-url-change').click();
+    await expect(work.getByTestId('cal-url-input')).toHaveValue('http://example.com/secret-path.ics');
+    await personal.getByTestId('cal-url-cancel').click();
     await work.getByTestId('cal-url-cancel').click();
     await expect(work).toHaveAttribute('data-saved', 'true');
     const text = await full.locator('body').innerText();
@@ -122,6 +127,8 @@ test.describe('달력 — 한 달 화면 · 설정 · 사이드바', () => {
     // 여러 날 일정은 다음 달로 넘어가도 칸마다
     await full.getByTestId('cal-next').click();
     await expect(full.locator('#cal-title')).toHaveText('2027년 1월');
+    // 펼친 그날 목록은 다른 달로 따라가지 않는다
+    await expect(full.getByTestId('cal-dayopen')).toHaveCount(0);
     await expect(full.locator('[data-testid="cal-day"][data-date="2027-01-02"]').getByTestId('cal-event').filter({ hasText: '연말 마감 주간' })).toHaveCount(1);
     await full.getByTestId('cal-today').click();
     await expect(full.locator('#cal-title')).toHaveText('2026년 12월');
