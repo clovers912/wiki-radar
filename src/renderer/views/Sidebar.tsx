@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { FEATURES } from '../../shared/edition';
 import type { Bucket, Snapshot, Task, VocBoard } from '../../shared/types';
 import {
+  FOCUS_CALENDAR_VIEW,
   FOCUS_CHANGES_VIEW,
   FOCUS_INBOX_VIEW,
   FOCUS_MAIL_VIEW,
@@ -37,6 +38,8 @@ import {
 import { EmptyState, ErrorState, LoadingState, NoticeBar, PartialNote } from '../components/StateMessage';
 import { BucketHeading, TaskRow } from '../components/TaskRow';
 import { BreakNote, WeekTrack } from '../components/WeekTrack';
+import { UpcomingList } from '../components/UpcomingList';
+import { CALENDAR_ENABLED } from '../../shared/fork';
 import type { SnapshotHook } from '../hooks/useSnapshot';
 import { useContextInfo } from '../hooks/useContextInfo';
 import { useInbox } from '../hooks/useInbox';
@@ -109,6 +112,8 @@ function SidebarBody({ snapshot, onOpen }: { snapshot: Snapshot; onOpen: (taskId
         </div>
         <WeekTrack week={week} variant="sidebar" />
       </section>
+      {/* 다가오는 일정(포크 — 달력). 꺼져 있으면 지금 사이드바 그대로 */}
+      {CALENDAR_ENABLED && <UpcomingList today={week.today} onOpen={() => onOpen(FOCUS_CALENDAR_VIEW)} />}
 
       <div className="sb-list scroll">
         {snapshot.partial && <PartialNote />}

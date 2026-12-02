@@ -1,0 +1,344 @@
+/* 달력(포크 — 설계 §5.3): 풀스크린 한 달 화면 · 사이드바 다가오는 일정. 색은 시안 A 토큰만 쓴다. */
+:root {
+  /* 캘린더 색: 업무 = 청록(링크·켜짐 계열), 개인 = 앰버 */
+  --cal-work: var(--cyan);
+  --cal-personal: var(--amber);
+}
+
+/* ── 풀스크린: 내비 오른쪽 전체 = 한 달 칸 | 오른쪽 열(메일 현황 자리) ── */
+.cal {
+  grid-column: 2 / -1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  padding: 24px 28px 32px;
+}
+
+.cal-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cal-side {
+  min-width: 0;
+  border-left: 1px solid var(--line);
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cal-nav .icon-btn {
+  font-size: var(--fs-17);
+}
+
+.cal-legend {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+  font-size: var(--fs-12);
+  color: var(--text-2);
+}
+
+.cal-legend-item::before,
+.cal-dot {
+  content: '';
+  display: inline-block;
+  width: var(--dot);
+  height: var(--dot);
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.cal-legend-item--work::before,
+.cal-dot--work {
+  background: var(--cal-work);
+}
+
+.cal-legend-item--personal::before,
+.cal-dot--personal {
+  background: var(--cal-personal);
+}
+
+.cal-problem {
+  padding: 6px 10px;
+  border: 1px solid var(--coral-line);
+  border-radius: var(--radius-sm);
+  background: var(--coral-bg);
+  font-size: var(--fs-12-5);
+  color: var(--coral);
+}
+
+.cal-empty {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  font-size: var(--fs-13);
+  color: var(--text-2);
+}
+
+.cal-grid-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cal-grid {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.cal-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cal-row + .cal-row {
+  border-top: 1px solid var(--line);
+}
+
+.cal-wd {
+  padding: 6px 8px;
+  font-size: var(--fs-12);
+  color: var(--text-3);
+  background: var(--nav);
+}
+
+.cal-wd.is-sun,
+.cal-wd.is-sat {
+  color: var(--text-3);
+}
+
+.cal-day {
+  min-height: 108px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 6px 6px;
+  background: var(--panel);
+}
+
+.cal-day + .cal-day {
+  border-left: 1px solid var(--line);
+}
+
+.cal-day.is-sat,
+.cal-day.is-sun {
+  background: var(--bg);
+}
+
+.cal-day.is-holiday {
+  background: var(--holiday);
+}
+
+.cal-day.is-out {
+  opacity: 0.5;
+}
+
+.cal-day.is-today {
+  box-shadow: inset 0 0 0 2px var(--amber);
+}
+
+.cal-day-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cal-day-num {
+  font-size: var(--fs-12-5);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.cal-day.is-today .cal-day-num {
+  padding: 0 5px;
+  border-radius: var(--radius-xs);
+  background: var(--amber);
+  color: var(--on-amber);
+}
+
+.cal-day.is-holiday .cal-day-num,
+.cal-day.is-sun .cal-day-num {
+  color: var(--coral);
+}
+
+.cal-day-holiday {
+  overflow: hidden;
+  font-size: var(--fs-11);
+  color: var(--coral);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-ev-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  list-style: none;
+}
+
+.cal-ev {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding: 1px 5px;
+  border-left: 3px solid;
+  border-radius: var(--radius-xs);
+  background: var(--selected);
+  font-size: var(--fs-12);
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.cal-ev--work {
+  border-left-color: var(--cal-work);
+}
+
+.cal-ev--personal {
+  border-left-color: var(--cal-personal);
+}
+
+.cal-ev-time {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  color: var(--text-2);
+}
+
+.cal-ev-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-more {
+  align-self: flex-start;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-12);
+  color: var(--cyan);
+  cursor: pointer;
+}
+
+.cal-more:hover,
+.cal-more[aria-expanded='true'] {
+  border-color: var(--cyan);
+}
+
+.cal-dayopen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 420px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.cal-dayopen-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.cal-ev-list--open .cal-ev-title {
+  white-space: normal;
+}
+
+/* ── 사이드바: 다가오는 일정 ── */
+.sb-upcoming {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sb-upcoming-more {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+
+.sb-upcoming-empty {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+
+.sb-upcoming-list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+.sb-upcoming-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  font: inherit;
+  font-size: var(--fs-12-5);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sb-upcoming-row:hover {
+  background: var(--selected);
+}
+
+.sb-upcoming-row .cal-dot {
+  flex: none;
+  margin-right: 0;
+}
+
+.sb-upcoming-date {
+  flex: none;
+  color: var(--text-2);
+}
+
+.sb-upcoming-time {
+  flex: none;
+  min-width: 34px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-11);
+  color: var(--text-3);
+}
+
+.sb-upcoming-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

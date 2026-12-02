@@ -9,6 +9,7 @@
 // 메일함(2.10단계): 「들어오는 것」 맨 위 [메일](미확인 스레드 수). 메일함의 선택(필터·검색·폴더·고른 스레드)도 여기서 든다.
 // 위키(3a단계): 「들어오는 것」과 「남기기」 사이 「위키」 묶음 [검색] [변경](안 읽은 변경 수). 질의·출처·탭·고른 문서도 여기서 든다.
 // 풀스크린 어디서나 Ctrl+K → 검색 화면 + 검색 칸 초점(IME 조합 중·대화상자 안은 무시).
+// 달력(포크 — CALENDAR_ENABLED): 내비 맨 위 [달력]이 풀스크린의 첫 화면. 꺼져 있으면 지금 화면 그대로.
 import {
   useCallback,
   useEffect,
@@ -24,6 +25,7 @@ import {
 } from 'react';
 import type { Snapshot, Task, TaskStatus } from '../../shared/types';
 import {
+  FOCUS_CALENDAR_VIEW,
   FOCUS_CHANGES_VIEW,
   FOCUS_CONTEXT_VIEW,
   FOCUS_INBOX_VIEW,
@@ -39,6 +41,7 @@ import {
 } from '../api';
 import {
   IconAlert,
+  IconCalendar,
   IconChanges,
   IconChecklist,
   IconChevronDown,
@@ -115,6 +118,8 @@ import type { TeamTaskFormProps } from './full/TeamTaskForm';
 import { INITIAL_TEAM_SELECTION, TeamTasksView, type TeamSelection } from './full/TeamTasksView';
 import { VocView, type VocTarget } from './full/VocView';
 import { FEATURES } from '../../shared/edition';
+import { CALENDAR_ENABLED } from '../../shared/fork';
+import { CalendarPage } from './full/calendar/CalendarPage';
 import { ChangesView, INITIAL_WIKI_CHANGES, type WikiChangesSelection } from './full/wiki/ChangesView';
 import { ContextView } from './full/ContextView';
 import { PendingView } from './full/PendingView';
@@ -129,9 +134,11 @@ interface Selection {
 }
 
 /** 내비로 고르는 화면 */
-type FullPage = 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
+type FullPage = 'calendar' | 'tasks' | 'mail' | 'voc' | 'search' | 'changes' | 'pending' | 'context' | 'queue' | 'setup';
 /** 위키가 없을 때 할 일 대신 여는 화면(공개판은 VOC 가 없다 — src/shared/edition.ts) */
 const NO_WIKI_PAGE: FullPage = FEATURES.voc ? 'voc' : 'mail';
+/** 풀스크린 첫 화면 — 포크는 달력(설계 §5.3), 공개판은 할 일 */
+const FIRST_PAGE: FullPage = CALENDAR_ENABLED ? 'calendar' : 'tasks';
 
 const LIST_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
@@ -205,6 +212,20 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
         <span className="brand-date">{formatLongDate(today)}</span>
       </div>
       <ul className="nav-list">
+        {CALENDAR_ENABLED && (
+          <li>
+            <button
+              type="button"
+              className="nav-item"
+              data-testid="nav-calendar"
+              aria-current={page === 'calendar' ? 'page' : undefined}
+              onClick={() => onPage('calendar')}
+            >
+              <IconCalendar size={18} />
+              <span className="nav-item-label">달력</span>
+            </button>
+          </li>
+        )}
         <li>
           <button
             type="button"
@@ -991,7 +1012,7 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
   const [selection, setSelection] = useState<Selection>({ id: null, index: 0, reveal: 0 });
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
-  const [page, setPage] = useState<FullPage>('tasks');
+  const [page, setPage] = useState<FullPage>(FIRST_PAGE);
   // '기타' 구간을 폈는가 — 화면(할 일 ↔ 반영 대기)을 오가도 유지한다(Workspace 는 할 일 화면에서만 그려진다)
   const [otherOpen, setOtherOpen] = useState(false);
   // 사이드바 '반영 N' 으로 반영 대기 화면을 열 때마다 늘린다 — 그 화면이 제목으로 초점을 옮긴다
@@ -1088,6 +1109,10 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         }
         if (taskId === FOCUS_PENDING_VIEW || taskId === FOCUS_CONTEXT_VIEW) {
           setPage(taskId === FOCUS_PENDING_VIEW ? 'pending' : 'context');
+          return;
+        }
+        if (taskId === FOCUS_CALENDAR_VIEW && CALENDAR_ENABLED) {
+          setPage('calendar');
           return;
         }
         if (taskId === FOCUS_QUEUE_VIEW) {
@@ -1276,7 +1301,9 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         onPage={choosePage}
         onSidebar={toSidebar}
       />
-      {page === 'setup' ? (
+      {page === 'calendar' && CALENDAR_ENABLED ? (
+        <CalendarPage today={today} onOpenSettings={() => openSettingsTab('calendar')} />
+      ) : page === 'setup' ? (
         <SettingsView
           tab={settingsTab}
           onTab={setSettingsTab}
@@ -1491,7 +1518,9 @@ function TitleBar({
 }): ReactElement {
   const tasksTitle = tasksTab === 'team' ? '팀 할 일' : tasksTab === 'mine' ? '내 할 일' : '할 일';
   const title =
-    page === 'mail'
+    page === 'calendar'
+      ? '달력'
+      : page === 'mail'
       ? '메일'
       : page === 'voc'
         ? 'VOC'

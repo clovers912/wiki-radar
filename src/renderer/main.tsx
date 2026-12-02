@@ -14,6 +14,7 @@ import './styles/voc-task.css';
 import './styles/mailbox.css';
 import './styles/wiki.css';
 import './styles/stage3.css';
+import './styles/calendar.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

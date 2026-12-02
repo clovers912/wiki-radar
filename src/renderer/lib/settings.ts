@@ -1,6 +1,7 @@
 // 설정 칸 6개의 화면 쪽 계산(2.13단계 명세 §C·§D·§F-2). 순수 함수만 — main 응답 검사(normalizeSectionView), 초안 → 바뀐 필드(patch),
 // 칸마다의 간단한 검사 문장, 출처 글, 점검 줄 → 칸 점·[고치기] 대상. 강한 검사는 main 이 저장·시험 때 한 번 더 한다.
 import { FEATURES } from '../../shared/edition';
+import { CALENDAR_ENABLED } from '../../shared/fork';
 import { SETTINGS_TABS, type SettingsTabKey } from '../../shared/ipc';
 import type {
   ConnectionTestResult,
@@ -24,6 +25,7 @@ export const SETTINGS_TAB_LABEL: Readonly<Record<SettingsTab, string>> = {
   check: '점검',
   me: '나',
   wiki: '위키',
+  calendar: '달력',
   mailIn: '메일 받기',
   mailOut: '메일 보내기',
   ai: 'AI',
@@ -36,6 +38,8 @@ export const SETTINGS_TAB_LABEL: Readonly<Record<SettingsTab, string>> = {
 const HIDDEN_TABS: ReadonlySet<SettingsTab> = new Set<SettingsTab>([
   ...(FEATURES.voc ? [] : (['voc'] as const)),
   ...(FEATURES.voc || FEATURES.teamWiki ? [] : (['me'] as const)),
+  // 달력 칸은 포크 전용(src/shared/fork.ts)
+  ...(CALENDAR_ENABLED ? [] : (['calendar'] as const)),
 ]);
 
 export const SETTINGS_TAB_LIST: readonly { key: SettingsTab; label: string; testid: string }[] = SETTINGS_TABS.filter((key) => !HIDDEN_TABS.has(key)).map((key) => ({

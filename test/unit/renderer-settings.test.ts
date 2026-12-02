@@ -2,7 +2,7 @@
 // 회신 초안 엔진에 따른 초안 막힘 이유, 점검의 새 줄(메일 받기·AI·팀 기본값·저장된 비밀).
 import { describe, expect, it } from 'vitest';
 import { LOCAL_LLM_MISSING, draftUnavailableOf } from '../../src/renderer/hooks/useDraftEngine';
-import { REPLY_DRAFT_ENABLED, REPLY_DRAFT_OFF, requireReplyDraftEnabled } from '../../src/shared/fork';
+import { CALENDAR_ENABLED, REPLY_DRAFT_ENABLED, REPLY_DRAFT_OFF, requireReplyDraftEnabled } from '../../src/shared/fork';
 import * as L from '../../src/renderer/lib/settings';
 import { normalizeSetup, setupRows } from '../../src/renderer/lib/setup';
 import { parseSettingsFocus } from '../../src/shared/ipc';
@@ -174,7 +174,8 @@ describe('점검 줄 → 칸 점·[고치기]', () => {
 
   // 공개판(src/shared/edition.ts)에서 가린 기능
   it.skipIf(!FEATURES.voc)('칸 목록 9칸 순서·포커스 표시', () => {
-    expect(L.SETTINGS_TAB_LIST.map((t) => t.label)).toEqual(['점검', '나', '위키', '메일 받기', '메일 보내기', 'AI', 'VOC', '알림', '정보']);
+    // 달력 칸은 포크 전용(src/shared/fork.ts)
+    expect(L.SETTINGS_TAB_LIST.map((t) => t.label)).toEqual(['점검', '나', '위키', ...(CALENDAR_ENABLED ? ['달력'] : []), '메일 받기', '메일 보내기', 'AI', 'VOC', '알림', '정보']);
     expect(L.SETTINGS_TAB_LIST.map((t) => t.testid)[0]).toBe('settings-tab-check');
     expect(parseSettingsFocus('view:settings:ai')).toBe('ai');
     expect(parseSettingsFocus('view:settings:nope')).toBeNull();

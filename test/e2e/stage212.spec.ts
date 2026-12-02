@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
+import { CALENDAR_ENABLED } from '../../src/shared/fork';
 import type { InboxState, TrayLevel, VocBoard } from '../../src/shared/types';
 import {
   FIXTURE_WIKI,
@@ -334,7 +335,8 @@ test('4. Windows 알림 단추: [1시간 뒤] → 그 알림의 항목 전부 �
   await radarTest(a, 'toastAction', morningLine.toastId, 0);
   await expect.poll(async () => (await windowVisibility(a)).full).toBe(true);
   const full = await windowByMode(a, 'full');
-  await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'tasks');
+  // 아침 요약은 화면을 고르지 않는다 — 풀스크린 첫 화면(포크는 달력, src/shared/fork.ts)
+  await expect(full.getByTestId('full')).toHaveAttribute('data-page', CALENDAR_ENABLED ? 'calendar' : 'tasks');
   expect((await inboxOf(sidebar)).items.find((i) => i.kind === 'morning')?.readAt).not.toBeNull();
 
   // 표시 실패 → 트레이 문제(긴급은 모두 미룸) · 점검 「알림」 줄 warn

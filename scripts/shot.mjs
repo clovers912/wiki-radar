@@ -2,7 +2,7 @@
 // 빌드된 앱(.vite/build)을 띄워 사이드바·풀스크린(항목 선택)·처리 결과 입력·반영 대기·회신 작성·VOC 화면 스크린샷을 저장하고 끝낸다.
 //
 //   node scripts/shot.mjs [--wiki <위키 경로>] [--today YYYY-MM-DD] [--out <폴더>]
-//                         [--views sidebar,full,form,queue,reply,voc,voc-task,voc-login,mailbox,mailbox-reply,mailbox-voc,mail-wiki,search,changes,changes-team,settings]
+//                         [--views sidebar,full,form,queue,reply,voc,voc-task,voc-login,mailbox,mailbox-reply,mailbox-voc,mail-wiki,search,changes,changes-team,settings,calendar]
 //                         [--task <taskId|제목 일부>] [--sample-queue] [--sample-mail] [--sample-changes] [--sample-settings] [--team]
 //                         [--voc-mode ok|login|expired|offline|slow|fail-write]
 //
@@ -38,6 +38,8 @@
 //         「지움」)과 변경 기준 내용(wiki-change-base.json — 그 둘의 옛 본문)을 넣는다. 기준선은 앱을 한 번 띄워 색인한 뒤 그 기록을 고쳐 만든다
 //         (앱이 두 번 뜬다). 위키에는 쓰지 않는다 — 테스트 사본은 지금처럼 임시 복사본으로 띄운다.
 // --team  임시 NAS·사본 폴더에 test/fixtures/team-wiki 를 복사해 팀 위키 동기화를 켜고 띄운다(e2e 하네스와 같은 방식 — 실제 NAS 를 쓰지 않는다).
+// 달력(포크): calendar = 가짜 iCal 서버(127.0.0.1, test/fixtures/fake-ics-server.mjs)를 띄워 임시 데이터 폴더에 두 주소를 넣고(사이드바 「다가오는 일정」도
+//         그 일정으로 찍힌다) 풀스크린 「달력」을 calendar.png 로 찍는다. 기본 목록에는 없다(--views calendar). 「+N」 은 눌러 그날 목록을 편 채 찍는다.
 // 설정(2.13단계 §F-5): settings = 풀스크린 「설정」의 칸마다 settings-<칸>.png(check·wiki·mailIn·mailOut·ai·voc·info). 기본 목록에는 없다(--views settings).
 //         [저장]은 누르지 않는다. 회신 계정(SMTP)은 아래의 가짜 SMTP 환경 변수로 정해져 메일 보내기 칸은 「환경 변수로 정해짐」 잠금으로 보인다.
 // --sample-settings  임시 팀 설정 파일(WIKI_RADAR_TEAM_SETTINGS — 서버는 모두 127.0.0.1, 가짜 값)과 임시 데이터 폴더의 내 값 일부(app-settings.json)를
@@ -87,11 +89,12 @@ const VIEWS = [
   'changes',
   'changes-team',
   'settings',
+  'calendar',
 ];
 /** 기본으로 찍는 화면(voc-login 은 로그인 필요 상태가 따로 있어야 해서, 메일함 회신·VOC 등록은 고를 때만, 팀 변경은 --team 일 때만) */
-const DEFAULT_VIEWS = VIEWS.filter((v) => !['voc-login', 'mailbox-reply', 'mailbox-voc', 'mail-wiki', 'changes-team', 'settings'].includes(v));
+const DEFAULT_VIEWS = VIEWS.filter((v) => !['voc-login', 'mailbox-reply', 'mailbox-voc', 'mail-wiki', 'changes-team', 'settings', 'calendar'].includes(v));
 /** settings 화면에서 찍을 칸(순서대로) */
-const SETTINGS_SHOTS = ['check', 'wiki', 'mailIn', 'mailOut', 'ai', 'voc', 'info'];
+const SETTINGS_SHOTS = ['check', 'wiki', 'calendar', 'mailIn', 'mailOut', 'ai', 'voc', 'info'];
 /** --sample-settings 의 가짜 POP3 비밀번호(가짜 서버 안에서만 쓴다 — 저장하지 않는다) */
 const SAMPLE_POP3_PASS = 'shot-pop3-pass';
 /** 팀 위키 시험 사본(test/e2e/app.ts 와 같다) — --team 은 이것을 임시 NAS 폴더에 복사한다 */
@@ -118,13 +121,13 @@ const SAMPLE_NOTE = '9/22 집계 배치 재실행으로 8월분 사용량 반영
 const WATCHDOG_MS = 120_000;
 
 const USAGE = `쓰기: node scripts/shot.mjs [--wiki <위키 경로>] [--today YYYY-MM-DD] [--out <폴더>]
-                          [--views sidebar,full,form,queue,reply,voc,voc-task,voc-login,mailbox,mailbox-reply,mailbox-voc,mail-wiki,search,changes,changes-team,settings]
+                          [--views sidebar,full,form,queue,reply,voc,voc-task,voc-login,mailbox,mailbox-reply,mailbox-voc,mail-wiki,search,changes,changes-team,settings,calendar]
                           [--task <taskId|제목 일부>] [--sample-queue] [--sample-mail] [--sample-changes] [--sample-settings] [--team]
                           [--voc-mode ok|login|expired|offline|slow|fail-write]
   --wiki          읽을 위키 (기본 test/fixtures/wiki)
   --today         오늘로 칠 날짜 (기본 실제 오늘)
   --out           스크린샷 폴더 (기본 test-results/shots)
-  --views         찍을 화면 (기본 sidebar,full,form,queue,reply,voc,voc-task,mailbox,search,changes — voc-login·mailbox-reply·mailbox-voc·settings 는
+  --views         찍을 화면 (기본 sidebar,full,form,queue,reply,voc,voc-task,mailbox,search,changes — voc-login·mailbox-reply·mailbox-voc·settings·calendar 는
                   고를 때만, changes-team 은 --team 일 때)
   --task          풀스크린에서 열 항목 ID 또는 제목 일부 (기본 사이드바 첫 항목)
   --sample-queue  임시 데이터 폴더에 표본 대기열·실행 기록을 넣는다 (위키에는 쓰지 않음)
@@ -1148,12 +1151,33 @@ async function prepareSampleSettings(env, dataDir) {
   };
 }
 
+/** 풀스크린 「달력」(포크) — 첫 「+N」 을 눌러 그날 목록을 편 채 calendar.png */
+async function shootCalendar(full, opts, written) {
+  await full.getByTestId('nav-calendar').click();
+  await full.getByTestId('calendar-page').waitFor({ state: 'visible', timeout: 15_000 });
+  await full.getByTestId('cal-event').first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined);
+  const more = full.getByTestId('cal-more');
+  const moreCount = await more.count();
+  if (moreCount) await more.first().click();
+  await settle(full);
+  const p = path.join(opts.out, 'calendar.png');
+  await full.screenshot({ path: p });
+  written.push(['달력', p]);
+  return {
+    month: await full.getByTestId('calendar-page').getAttribute('data-month'),
+    events: await full.getByTestId('cal-grid').getByTestId('cal-event').count(),
+    more: moreCount,
+  };
+}
+
 /** 설정 칸마다 settings-<칸>.png. --sample-settings 면 메일 받기(비밀번호 초안)·AI 칸은 [연결 시험] 결과까지. [저장]은 누르지 않는다 */
 async function shootSettings(full, opts, written, sample) {
   await full.getByTestId('nav-setup').click();
   await full.getByTestId('settings-view').waitFor({ state: 'visible', timeout: 15_000 });
   const tests = [];
   for (const key of SETTINGS_SHOTS) {
+    // 공개판에는 없는 칸(달력 — 포크 전용)은 건너뛴다
+    if (!(await full.getByTestId(`settings-tab-${key}`).count())) continue;
     await full.getByTestId(`settings-tab-${key}`).click();
     const panel = key === 'check' ? full.getByTestId('setup-view') : full.getByTestId(`settings-${key}`);
     await panel.waitFor({ state: 'visible', timeout: 15_000 });
@@ -1239,6 +1263,8 @@ async function main() {
     }
   };
   const sampleSettings = opts.sampleSettings ? await prepareSampleSettings(env, userDataDir) : null;
+  // 달력(포크): 가짜 iCal 서버 — 주소는 앱이 뜬 뒤 IPC 로 임시 데이터 폴더의 비밀 저장소에 넣는다
+  const fakeIcs = opts.views.includes('calendar') ? await (await import('../test/fixtures/fake-ics-server.mjs')).startFakeIcs() : null;
   if (opts.sampleQueue) writeSampleQueue(userDataDir, opts.today);
   if (opts.sampleMail) writeSampleMailState(userDataDir, opts.today);
   // --today 만 주면 메일 기준선도 그날에 맞춘다(실제 시각 − 72시간이면 그날 메일이 모두 읽음으로 보여 사이드바 메일 블록이 늘 비어 보인다).
@@ -1270,6 +1296,7 @@ async function main() {
     team?.remove();
     await smtp.close();
     await sampleSettings?.close();
+    await fakeIcs?.close();
     throw err;
   }
   const watchdog = setTimeout(() => {
@@ -1301,6 +1328,10 @@ async function main() {
     const mailState = await waitMailboxIndexed(sidebar);
     // 위키 색인(「변경 N」)이 끝난 뒤 찍는다
     const wikiState = await waitWikiIndexed(sidebar, !!team);
+    if (fakeIcs) {
+      for (const kind of ['work', 'personal']) await sidebar.evaluate(([k, u]) => window.radar.setCalendarUrl(k, u), [kind, fakeIcs.url(kind)]);
+      await sidebar.getByTestId('sb-upcoming-row').first().waitFor({ state: 'visible', timeout: 15_000 }).catch(() => undefined);
+    }
     if (wikiState) await sidebar.getByTestId('sidebar-changes').waitFor({ state: 'visible', timeout: 5_000 }).catch(() => undefined);
     await settle(sidebar);
     if (wants('sidebar')) {
@@ -1330,7 +1361,8 @@ async function main() {
     let changesTeamInfo;
     let searchInfo;
     let settingsInfo;
-    const fullViews = ['full', 'form', 'queue', 'reply', 'voc', 'voc-task', 'voc-login', 'mailbox', 'mailbox-reply', 'mailbox-voc', 'mail-wiki', 'search', 'changes', 'changes-team', 'settings'];
+    let calendarInfo;
+    const fullViews = ['full', 'form', 'queue', 'reply', 'voc', 'voc-task', 'voc-login', 'mailbox', 'mailbox-reply', 'mailbox-voc', 'mail-wiki', 'search', 'changes', 'changes-team', 'settings', 'calendar'];
     if (fullViews.some(wants)) {
       // 풀스크린: 고른 항목(없으면 첫 항목)을 눌러 연다(항목이 없으면 풀스크린 전환 버튼)
       const describeRow = async (row) => ({
@@ -1432,6 +1464,7 @@ async function main() {
       if (wants('changes-team')) changesTeamInfo = await shootChanges(full, opts, written, 'team');
       if (wants('search')) searchInfo = await shootSearch(full, opts, written);
       if (wants('settings')) settingsInfo = await shootSettings(full, opts, written, sampleSettings);
+      if (wants('calendar')) calendarInfo = await shootCalendar(full, opts, written);
     }
 
     console.log(`위키: ${opts.wiki}${wiki.root !== opts.wiki ? ` (임시 복사본 ${wiki.root} 로 띄움)` : ''}`);
@@ -1460,6 +1493,7 @@ async function main() {
     if (changesInfo) console.log(`위키 변경(개인): 줄 ${changesInfo.rows} · 내비 수 ${changesInfo.count}`);
     if (changesTeamInfo) console.log(`위키 변경(팀): 줄 ${changesTeamInfo.rows}`);
     if (searchInfo) console.log(`위키 검색: '${SAMPLE_WIKI_QUERY}' 결과 ${searchInfo.hits}줄 · 미리보기 ${searchInfo.title ?? '-'}`);
+    if (calendarInfo) console.log(`달력: ${calendarInfo.month} · 일정 ${calendarInfo.events}칸 · +N ${calendarInfo.more}곳`);
     if (settingsInfo) console.log(`설정: 칸 ${settingsInfo.tabs} · 연결 시험 ${settingsInfo.tests || '(없음)'}${settingsInfo.dots ? ` · 점 ${settingsInfo.dots}` : ''}`);
     if (Object.keys(counts).length) console.log(`구간 수: ${BUCKETS.map((b) => `${b}=${counts[b] ?? '-'}`).join(' ')}`);
     if (staleText) console.log(`사이드바 정리 대상 구간: ${staleText}`);
@@ -1476,6 +1510,7 @@ async function main() {
     await closeApp(app);
     await smtp.close();
     await sampleSettings?.close();
+    await fakeIcs?.close();
     removeUserData();
     wiki.remove();
     voc.remove();

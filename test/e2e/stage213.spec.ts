@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
+import { CALENDAR_ENABLED } from '../../src/shared/fork';
 import {
   FAKE_SMTP_USER,
   FIXTURE_VOC,
@@ -142,7 +143,8 @@ test('칸 목록 9칸·키보드 · 팀 기본값 점선·칸 머리 · 점검 [
   await test.step('칸 목록: 세로 9칸 순서 · 위·아래 키', async () => {
     const tabs = full.getByTestId('settings-tabs');
     await expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
-    await expect(tabs.getByRole('tab')).toHaveText(['점검', '나', '위키', '메일 받기', '메일 보내기', 'AI', 'VOC', '알림', '정보']);
+    // 달력 칸은 포크 전용(src/shared/fork.ts)
+    await expect(tabs.getByRole('tab')).toHaveText(['점검', '나', '위키', ...(CALENDAR_ENABLED ? ['달력'] : []), '메일 받기', '메일 보내기', 'AI', 'VOC', '알림', '정보']);
     await full.getByTestId('settings-tab-ai').focus();
     await full.keyboard.press('ArrowDown');
     await expect(full.getByTestId('settings-tab-voc')).toHaveAttribute('aria-selected', 'true');

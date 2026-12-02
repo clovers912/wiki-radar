@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type ElectronApplication } from '@playwright/test';
+import { CALENDAR_ENABLED } from '../../src/shared/fork';
 import { FIXTURE_WIKI, closeApp, launchApp, treeDigest, watchLogs, windowByMode, windowVisibility, type AppLogs } from './app';
 
 const TODAY = '2026-09-23';
@@ -110,7 +111,8 @@ test('위키가 있으면 처음 실행에도 사이드바로 뜨고, 내비의 
 
   await sidebar.getByTestId('btn-full').click();
   const full = await windowByMode(app, 'full');
-  await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'tasks');
+  // 풀스크린 첫 화면 — 포크는 달력(src/shared/fork.ts)
+  await expect(full.getByTestId('full')).toHaveAttribute('data-page', CALENDAR_ENABLED ? 'calendar' : 'tasks');
   // 메일 계정만 없다(테스트 사본에는 _mail-ingest/.env 가 없다)
   await expect(full.getByTestId('nav-setup')).toHaveAttribute('data-count', '1');
   await full.getByTestId('nav-setup').click();

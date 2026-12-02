@@ -1,5 +1,5 @@
 // 풀스크린 「설정」 화면(2.9단계 명세 §2 → 2.13단계 §C-0): 왼쪽 세로 칸 목록 9칸
-// [점검 · 나 · 위키 · 메일 받기 · 메일 보내기 · AI · VOC · 알림 · 정보] 과 고른 칸. 칸 옆 앰버 점 = 점검 줄의 warn/off 가 그 칸을 가리킴.
+// [점검 · 나 · 위키 · 달력(포크) · 메일 받기 · 메일 보내기 · AI · VOC · 알림 · 정보] 과 고른 칸. 칸 옆 앰버 점 = 점검 줄의 warn/off 가 그 칸을 가리킴.
 // 칸은 FullView 가 메모리에 들고 있다(view:setup → 점검, view:settings:<칸> → 그 칸). 저장하지 않은 변경이 있으면 칸을 옮기기 전에 묻는다.
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import type { VocBoard } from '../../../shared/types';
@@ -12,6 +12,7 @@ import { focusLost } from '../../lib/focus';
 import { SETTINGS_TAB_LIST, tabDots, type SettingsTab } from '../../lib/settings';
 import { teamSyncSummary } from '../../lib/teamSync';
 import { AiSettings } from './settings/AiSettings';
+import { CalendarSettings } from './settings/CalendarSettings';
 import { InfoSettings } from './settings/InfoSettings';
 import { MailInSettings } from './settings/MailInSettings';
 import { MailOutSettings } from './settings/MailOutSettings';
@@ -135,6 +136,8 @@ export function SettingsView({
         return <MeSettings me={me} teamOwners={teamOwners} teamSyncOn={teamSyncOn} notify={notify} panelId={panelId('me')} tabId={tabId('me')} />;
       case 'wiki':
         return <WikiSettings {...common} setup={setup} teamSync={teamSync} />;
+      case 'calendar':
+        return <CalendarSettings {...common} />;
       case 'mailIn':
         return <MailInSettings {...common} />;
       case 'mailOut':

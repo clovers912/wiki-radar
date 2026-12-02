@@ -1,0 +1,109 @@
+// 한 달 칸(월~일). 칸 안 일정은 캘린더(업무 · 개인) 색. 다 못 넣은 것은 「+N」 — 누르면 그날 목록을 펼친다.
+import { useState, type ReactElement } from 'react';
+import { CALENDAR_LABEL, type CalEvent } from '../../../../shared/calendar';
+import { cls } from '../../../lib/cls';
+import { formatLongDate } from '../../../lib/date';
+import type { GridDay } from '../../../lib/calendarGrid';
+
+const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
+
+function dayNumber(date: string): string {
+  return String(Number(date.slice(8, 10)));
+}
+
+function EventChip({ event }: { event: CalEvent }): ReactElement {
+  const label = `${CALENDAR_LABEL[event.kind]} 일정${event.time ? ` ${event.time}` : ''} ${event.title}`;
+  return (
+    <li className={cls('cal-ev', `cal-ev--${event.kind}`)} data-testid="cal-event" data-kind={event.kind} title={label}>
+      {event.time && <span className="cal-ev-time">{event.time}</span>}
+      <span className="cal-ev-title">{event.title}</span>
+    </li>
+  );
+}
+
+export interface MonthGridProps {
+  weeks: GridDay[][];
+  /** 「+N」 을 눌렀을 때 그날의 모든 일정 */
+  allOf: (date: string) => CalEvent[];
+}
+
+export function MonthGrid({ weeks, allOf }: MonthGridProps): ReactElement {
+  const [openDay, setOpenDay] = useState<string | null>(null);
+  const shown = openDay ? allOf(openDay) : [];
+  return (
+    <div className="cal-grid-wrap">
+      <div className="cal-grid" role="grid" aria-label="한 달 달력" data-testid="cal-grid">
+        <div className="cal-row cal-row--head" role="row">
+          {WEEKDAYS.map((w, i) => (
+            <div key={w} role="columnheader" className={cls('cal-wd', i === 5 && 'is-sat', i === 6 && 'is-sun')}>
+              {w}
+            </div>
+          ))}
+        </div>
+        {weeks.map((week) => (
+          <div key={week[0].date} className="cal-row" role="row">
+            {week.map((day, i) => (
+              <div
+                key={day.date}
+                role="gridcell"
+                className={cls(
+                  'cal-day',
+                  !day.inMonth && 'is-out',
+                  day.today && 'is-today',
+                  day.holiday !== undefined && 'is-holiday',
+                  i === 6 && 'is-sun',
+                  i === 5 && 'is-sat',
+                )}
+                data-testid="cal-day"
+                data-date={day.date}
+                data-today={day.today ? 'true' : undefined}
+                aria-label={[formatLongDate(day.date), day.today ? '오늘' : '', day.holiday ?? '', `일정 ${day.events.length + day.more}건`].filter(Boolean).join(', ')}
+              >
+                <div className="cal-day-head">
+                  <span className="cal-day-num">{dayNumber(day.date)}</span>
+                  {day.holiday && (
+                    <span className="cal-day-holiday" title={day.holiday}>
+                      {day.holiday}
+                    </span>
+                  )}
+                </div>
+                <ul className="cal-ev-list">
+                  {day.events.map((e) => (
+                    <EventChip key={e.id} event={e} />
+                  ))}
+                </ul>
+                {day.more > 0 && (
+                  <button
+                    type="button"
+                    className="cal-more"
+                    data-testid="cal-more"
+                    aria-expanded={openDay === day.date}
+                    aria-label={`${formatLongDate(day.date)} 일정 ${day.more}건 더 보기`}
+                    onClick={() => setOpenDay((d) => (d === day.date ? null : day.date))}
+                  >
+                    +{day.more}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      {openDay && (
+        <section className="cal-dayopen" data-testid="cal-dayopen" data-date={openDay} aria-label={`${formatLongDate(openDay)} 일정`}>
+          <div className="cal-dayopen-head">
+            <h2 className="section-title">{formatLongDate(openDay)}</h2>
+            <button type="button" className="link-btn" data-testid="cal-dayopen-close" onClick={() => setOpenDay(null)}>
+              닫기
+            </button>
+          </div>
+          <ul className="cal-ev-list cal-ev-list--open">
+            {shown.map((e) => (
+              <EventChip key={e.id} event={e} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

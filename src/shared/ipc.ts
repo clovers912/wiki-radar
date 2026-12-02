@@ -29,7 +29,7 @@ export const FOCUS_SETTINGS_PREFIX = 'view:settings:';
 /** 설정 › 위키에서 「없음」으로 바꿔 다시 시작을 기다릴 때 restartPending 값(폴더 경로가 아님 — 2.13단계 §C-1) */
 export const WIKI_PENDING_NONE = '(없음)';
 
-export const SETTINGS_TABS = ['check', 'me', 'wiki', 'mailIn', 'mailOut', 'ai', 'voc', 'notify', 'info'] as const;
+export const SETTINGS_TABS = ['check', 'me', 'wiki', 'calendar', 'mailIn', 'mailOut', 'ai', 'voc', 'notify', 'info'] as const;
 export type SettingsTabKey = (typeof SETTINGS_TABS)[number];
 
 /** 'view:settings:<칸>' → 칸. 모양이 틀리거나 모르는 칸이면 null */

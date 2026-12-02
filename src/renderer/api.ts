@@ -29,6 +29,9 @@ export const NO_BRIDGE_MESSAGE = '앱 연결(window.radar)을 찾지 못했습�
  */
 export const FOCUS_QUEUE_VIEW = 'view:queue';
 
+/** 풀스크린을 열 때 "달력" 화면을 보이라는 표시(포크 — 사이드바 다가오는 일정) */
+export const FOCUS_CALENDAR_VIEW = 'view:calendar';
+
 /** 풀스크린을 열 때 "판단 대기" 화면을 보이라는 표시(3단계 명세 §4 — 포크) */
 export const FOCUS_PENDING_VIEW = 'view:pending';
 

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
+import { CALENDAR_ENABLED } from '../../src/shared/fork';
 import { FIXTURE_TEAM_WIKI, FIXTURE_WIKI, closeApp, createWikiSandbox, launchApp, treeDigest, watchLogs, windowByMode, type AppLogs, type WikiSandbox } from './app';
 
 const NOW = '2026-09-23T10:00';
@@ -142,6 +143,8 @@ test('(a)(b)(c)(d)(e)(i)(k) 내비·검색·안전한 미리보기·외부 링�
   });
 
   await test.step('(i) 할 일 화면에서 Ctrl+K → 검색 화면 · 검색 칸 초점', async () => {
+    // 포크는 풀스크린 첫 화면이 달력(src/shared/fork.ts) — 할 일 화면으로 옮겨 시작한다
+    if (CALENDAR_ENABLED) await full.getByTestId('nav-tasks').click();
     await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'tasks');
     await full.locator('body').click({ position: { x: 600, y: 400 } }).catch(() => undefined);
     await full.keyboard.press('Control+K');

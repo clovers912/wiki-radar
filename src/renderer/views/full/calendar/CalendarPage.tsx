@@ -1,0 +1,113 @@
+// 풀스크린 「달력」(포크 — 설계 §5.3): 머리(「2026년 12월」 ‹ 오늘 ›) + 한 달 칸 + 오른쪽 열(메일 현황 자리 — 나중 작업이 채운다).
+// 일정은 main 이 정규화한 CalEvent 를 받아 그리기만 한다(§5.7). 주소가 하나도 없으면 설정으로 안내한다.
+import { useMemo, useState, type ReactElement } from 'react';
+import { CALENDAR_KINDS, CALENDAR_LABEL, type CalendarView } from '../../../../shared/calendar';
+import { IconSettings } from '../../../components/Icons';
+import { useCalendar } from '../../../hooks/useCalendar';
+import { buildMonthGrid, monthOf, shiftMonth } from '../../../lib/calendarGrid';
+import { MonthGrid } from './MonthGrid';
+
+/** 칸 하나에 보이는 일정 수 — 넘치면 「+N」 */
+export const MAX_PER_DAY = 3;
+
+/** 'YYYY-MM-DDTHH:mm:ss'(로컬) → 「N분 전 기준」. 모르면 빈 문자열 */
+export function sinceText(fetchedAt: string | undefined, now: Date): string {
+  if (!fetchedAt) return '';
+  const t = new Date(fetchedAt).getTime();
+  if (Number.isNaN(t)) return '';
+  const min = Math.max(0, Math.floor((now.getTime() - t) / 60_000));
+  if (min < 1) return '방금 기준';
+  if (min < 60) return `${min}분 전 기준`;
+  const h = Math.floor(min / 60);
+  return h < 48 ? `${h}시간 전 기준` : `${Math.floor(h / 24)}일 전 기준`;
+}
+
+/** 머리에 띄울 문제 줄(캘린더마다 한 줄) */
+export function problemLines(view: CalendarView | null, now: Date): string[] {
+  if (!view) return [];
+  const out: string[] = [];
+  for (const kind of CALENDAR_KINDS) {
+    const s = view.status[kind];
+    if (!s?.set || !s.problem) continue;
+    const since = sinceText(s.fetchedAt, now);
+    out.push(`${CALENDAR_LABEL[kind]} 달력: ${s.problem}${since ? ` · ${since}` : ''}`);
+  }
+  if (view.mirrorProblem) out.push(`위키 사본: ${view.mirrorProblem}`);
+  return out;
+}
+
+function monthTitle(month: string): string {
+  return `${Number(month.slice(0, 4))}년 ${Number(month.slice(5, 7))}월`;
+}
+
+export interface CalendarPageProps {
+  today: string;
+  onOpenSettings: () => void;
+}
+
+export function CalendarPage({ today, onOpenSettings }: CalendarPageProps): ReactElement {
+  const [month, setMonth] = useState(() => monthOf(today));
+  const { view, error } = useCalendar(month);
+  const events = view?.events;
+  const holidays = view?.holidays;
+  const weeks = useMemo(() => buildMonthGrid(month, events ?? [], holidays ?? [], today, MAX_PER_DAY), [month, events, holidays, today]);
+  const full = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof events>>();
+    for (const d of buildMonthGrid(month, events ?? [], [], today, Infinity).flat()) map.set(d.date, d.events);
+    return map;
+  }, [month, events, today]);
+  const noUrl = view !== null && CALENDAR_KINDS.every((k) => !view.status[k]?.set);
+  const problems = problemLines(view, new Date());
+
+  return (
+    <main className="cal scroll" aria-labelledby="cal-title" data-testid="calendar-page" data-month={month}>
+      <div className="cal-main">
+        <header className="cal-head">
+          <h1 id="cal-title" className="detail-title" tabIndex={-1}>
+            {monthTitle(month)}
+          </h1>
+          <div className="cal-nav" role="group" aria-label="달 옮기기">
+            <button type="button" className="icon-btn" data-testid="cal-prev" aria-label="지난달" onClick={() => setMonth((m) => shiftMonth(m, -1))}>
+              ‹
+            </button>
+            <button type="button" className="btn btn--secondary" data-testid="cal-today" onClick={() => setMonth(monthOf(today))}>
+              오늘
+            </button>
+            <button type="button" className="icon-btn" data-testid="cal-next" aria-label="다음 달" onClick={() => setMonth((m) => shiftMonth(m, 1))}>
+              ›
+            </button>
+          </div>
+          <span className="cal-legend" aria-hidden="true">
+            {CALENDAR_KINDS.map((k) => (
+              <span key={k} className={`cal-legend-item cal-legend-item--${k}`}>
+                {CALENDAR_LABEL[k]}
+              </span>
+            ))}
+          </span>
+        </header>
+        {problems.map((p) => (
+          <p key={p} className="cal-problem" role="status" data-testid="cal-problem">
+            {p}
+          </p>
+        ))}
+        {error && (
+          <p className="cal-problem" role="alert" data-testid="cal-error">
+            {error}
+          </p>
+        )}
+        {noUrl && (
+          <div className="cal-empty" data-testid="cal-empty">
+            <p>설정 › 달력에서 비공개 주소를 넣으세요.</p>
+            <button type="button" className="btn btn--secondary" data-testid="cal-open-settings" onClick={onOpenSettings}>
+              <IconSettings size={16} />
+              달력 설정
+            </button>
+          </div>
+        )}
+        <MonthGrid weeks={weeks} allOf={(date) => full.get(date) ?? []} />
+      </div>
+      {/* 오른쪽 열: 메일 현황 자리(설계 §5.6) — 나중 작업이 채운다 */}
+      <div className="cal-side" data-testid="cal-side" />
+    </main>
+  );
+}
