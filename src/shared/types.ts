@@ -2,6 +2,12 @@
 // 이 파일은 순수 타입만 둔다(런타임 코드 없음). 바꿀 때는 세 쪽을 함께 고친다.
 
 import type { CalendarKind, CalendarRange, CalendarView, MineItem } from './calendar';
+import type { WeeklyLineRef, WeeklyView } from './weekly';
+import type { DashboardSettings } from './dashboard';
+import type { StudyView } from './study';
+import type { GreetingView } from './greeting';
+import type { NewsView } from './news';
+import type { DashboardEventKind } from './dashboardIpc';
 
 /** 할 일 상태. 기존 `_todo-sync`(build_todo.py·sync_todo.py)와 같은 네 값이다. */
 export type TaskStatus = 'open' | 'wip' | 'done' | 'notmine';
@@ -2004,6 +2010,32 @@ export interface RadarAPI {
   getMineStale(): Promise<boolean>;
   /** 제목 · 날짜만 구글 캘린더 입력 화면으로 연다(저장은 소유자가 거기서) */
   addToCalendar(title: string, date: string): Promise<void>;
+
+  // ---- 포크: 대시보드. 옛 preload 에는 없다(화면이 있는지 보고 쓴다)
+  getWeekly?(monday: string): Promise<WeeklyView>;
+  weeklyAdd?(monday: string, text: string): Promise<WeeklyView>;
+  weeklySetDone?(monday: string, ref: WeeklyLineRef, done: boolean): Promise<WeeklyView>;
+  weeklyEdit?(monday: string, ref: WeeklyLineRef, text: string): Promise<WeeklyView>;
+  weeklyRemove?(monday: string, ref: WeeklyLineRef): Promise<WeeklyView>;
+  weeklyCarry?(monday: string, refs: WeeklyLineRef[]): Promise<WeeklyView>;
+  weeklyHideCarry?(monday: string): Promise<WeeklyView>;
+  getDashboard?(): Promise<DashboardSettings>;
+  setGreetingName?(name: string): Promise<DashboardSettings>;
+  setNewsKeywords?(list: string[]): Promise<DashboardSettings>;
+  chooseStudyDir?(): Promise<DashboardSettings>;
+  setCalendarShow?(kind: CalendarKind, on: boolean): Promise<DashboardSettings>;
+  runTool?(id: string): Promise<void>;
+  addTool?(): Promise<DashboardSettings>;
+  renameTool?(id: string, name: string): Promise<DashboardSettings>;
+  removeTool?(id: string): Promise<DashboardSettings>;
+  moveTool?(id: string, dir: -1 | 1): Promise<DashboardSettings>;
+  getStudy?(): Promise<StudyView>;
+  openStudy?(file: string): Promise<void>;
+  getGreeting?(): Promise<GreetingView>;
+  getNews?(): Promise<NewsView>;
+  openNews?(id: string): Promise<void>;
+  /** 대시보드 조각이 바뀔 때마다(그 조각 이름) */
+  onDashboardEvent?(cb: (kind: DashboardEventKind) => void): () => void;
 
   // ---- 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge(): Promise<KnowledgeSummary>;

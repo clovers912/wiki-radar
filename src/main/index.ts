@@ -88,6 +88,7 @@ import {
   broadcastContext,
   broadcastKnowledge,
   broadcastCalendar,
+  broadcastDashboard,
   broadcastQueue,
   registerIpc,
   type WindowControl,
@@ -101,6 +102,14 @@ import { MineService, mineDataDir } from './mine/service';
 import { MAIL_KEY_RE } from './wiki/checkbox';
 import { MIRROR_REL, mirrorRange, renderMirror, writeMirror } from './calendar/mirror';
 import { CALENDAR_ENABLED } from '../shared/fork';
+import { DashboardStore, FORK_SEED } from './dashboard/store';
+import { launchTool } from './dashboard/tools';
+import { TOOL_EXTS } from '../shared/dashboard';
+import { WeeklyService } from './weekly/service';
+import { StudyService } from './study/service';
+import { NewsService, nextNewsHop } from './news/service';
+import { WeatherService } from './weather/service';
+import { spawn } from 'node:child_process';
 import { CALENDAR_REFRESH_MINUTES } from '../shared/calendar';
 import { QueueStore } from './queue';
 import { ReflectHistory } from './reflect';
@@ -370,6 +379,49 @@ function start(): void {
         mailKeyOf: (ref) => (MAIL_KEY_RE.test(ref) ? ref : mailbox?.entryOfPath(ref)?.key),
       })
     : null;
+  // ---- 대시보드(포크 — 설계 2026-12-02): 주간 할 일 · 설정 · 스터디 · 인사(날씨) · 뉴스
+  const dashboardStore = CALENDAR_ENABLED
+    ? new DashboardStore(
+        path.join(dataDir, 'dashboard.json'),
+        // 시험 모드: 실제 스터디 폴더·툴을 시드로 넣지 않는다
+        testModeEnv ? { ...FORK_SEED, studyDir: process.env.WIKI_RADAR_STUDY_DIR ?? '', tools: [] } : FORK_SEED,
+      )
+    : null;
+  const firstToday = dashboardStore ? dashboardStore.markLaunch(getToday()) : true;
+  const weeklyService = CALENDAR_ENABLED
+    ? new WeeklyService({ vaultRoot: config.wikiRoot, stateFile: path.join(dataDir, 'weekly-state.json'), today: getToday, now: () => config.clock.now() })
+    : null;
+  const studyService = dashboardStore
+    ? new StudyService({ dir: () => dashboardStore.get().studyDir, onChange: () => broadcastDashboard('study') })
+    : null;
+  studyService?.watch();
+  const newsService = dashboardStore
+    ? new NewsService({
+        keywords: () => dashboardStore.get().newsKeywords,
+        fetchText: (url) => fetchLimited(url, { maxBytes: 2 * 1024 * 1024, follow: nextNewsHop }),
+        cacheFile: path.join(dataDir, 'news-cache.json'),
+        now: () => new Date(),
+        onChange: () => broadcastDashboard('news'),
+      })
+    : null;
+  const weatherService = dashboardStore
+    ? new WeatherService({
+        fetchText: (url) => fetchLimited(url, { maxBytes: 256 * 1024, follow: () => null }),
+        cacheFile: path.join(dataDir, 'weather-cache.json'),
+        now: () => new Date(),
+        onChange: () => broadcastDashboard('greeting'),
+      })
+    : null;
+  let dashboardTimer: NodeJS.Timeout | null = null;
+  if (newsService && weatherService) {
+    void newsService.refresh();
+    void weatherService.refresh();
+    dashboardTimer = setInterval(() => {
+      void newsService.refresh();
+      void weatherService.refresh();
+    }, 60 * 60_000);
+  }
+
   // 위키 사본(_private/mgmt/달력.md): 받기를 마칠 때마다. 볼트가 없거나 두 주소 모두 없으면 쓰지 않는다
   function updateCalendarMirror(): void {
     if (!calendarService) return;
@@ -825,6 +877,41 @@ function start(): void {
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.length > MAX) throw Object.assign(new Error('too large'), { code: 'TOO_LARGE' });
     return buf.toString('utf8');
+  }
+
+  /**
+   * 뉴스·날씨 받기(포크 — 바깥 요청 예외, requestPolicy.ts 머리말). https 만 · 10초 · 크기 상한.
+   * 리다이렉트는 follow 가 허락한 주소로만(최대 3번). 시험 모드는 바깥에 나가지 않는다. 오류에 주소를 싣지 않는다.
+   */
+  async function fetchLimited(url: string, opt: { maxBytes: number; follow: (current: string, location: string | null) => string | null }): Promise<string> {
+    if (testModeEnv) throw new Error('blocked');
+    let current = url;
+    const signal = AbortSignal.timeout(10_000);
+    for (let hop = 0; hop <= 3; hop++) {
+      if (!current.startsWith('https://')) throw new Error('blocked');
+      const res = await fetch(current, { signal, redirect: 'manual' });
+      if (res.status >= 300 && res.status < 400) {
+        const next = opt.follow(current, res.headers.get('location'));
+        if (!next) throw new Error('blocked redirect');
+        current = next;
+        continue;
+      }
+      if (res.status !== 200) throw new Error(`HTTP${res.status}`);
+      if (Number(res.headers.get('content-length') ?? '0') > opt.maxBytes) throw new Error('too large');
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > opt.maxBytes) throw new Error('too large');
+      return buf.toString('utf8');
+    }
+    throw new Error('redirects');
+  }
+
+  /** 시험 모드: 실행·열기를 하지 않고 open-log.jsonl 에 적는다 */
+  function logOpenInTest(kind: string, target: string): boolean {
+    if (!testMode) return false;
+    const line = JSON.stringify({ at: localDateTimeString(config.clock.now()), kind, target });
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.appendFileSync(path.join(dataDir, 'open-log.jsonl'), line + '\n', 'utf8');
+    return true;
   }
 
   async function openExternalUrl(url: string, kind: 'external' | 'obsidian'): Promise<void> {
@@ -1735,7 +1822,7 @@ function start(): void {
       autoHideMenuBar: true,
       // 흰 기본 제목 표시줄 대신 화면이 그린 막대(.titlebar)를 쓴다. 창 단추는 Windows 가 앱 색으로 그린다.
       ...(process.platform === 'win32'
-        ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#101921', symbolColor: '#a3b4c4', height: 36 } }
+        ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#cfe8dc', symbolColor: '#2f6b56', height: 36 } }
         : {}),
       backgroundColor: WINDOW_BACKGROUND,
       show: false,
@@ -1968,6 +2055,8 @@ function start(): void {
     teamTaskService.stop();
     if (notifyTimer) clearInterval(notifyTimer);
     if (calendarTimer) clearInterval(calendarTimer);
+    if (dashboardTimer) clearInterval(dashboardTimer);
+    studyService?.close();
     notifyTimer = null;
     // 유령 트레이 아이콘이 남지 않게
     shellPort?.destroy();
@@ -2013,6 +2102,52 @@ function start(): void {
         knowledge,
         calendar: calendarService ?? undefined,
         mine: mineService ?? undefined,
+        dashboard:
+          dashboardStore && weeklyService && studyService && newsService && weatherService
+            ? {
+                weekly: weeklyService,
+                store: dashboardStore,
+                study: studyService,
+                news: newsService,
+                weather: weatherService,
+                firstToday: () => firstToday,
+                launch: async (spec) => {
+                  if (logOpenInTest('tool', spec.kind === 'open' ? spec.path : spec.args[spec.args.length - 1] ?? spec.command)) return;
+                  await launchTool(spec, { spawn, openPath: (p) => shell.openPath(p) });
+                },
+                openPath: async (p) => {
+                  if (logOpenInTest('study', p)) return;
+                  const err = await shell.openPath(p);
+                  if (err) throw new Error('파일을 열지 못했습니다');
+                },
+                openExternal: (url) => openExternalUrl(url, 'external'),
+                pickToolFile: async () => {
+                  const options: Electron.OpenDialogOptions = {
+                    title: '업무딸깍 툴 고르기',
+                    properties: ['openFile'],
+                    filters: [{ name: '실행할 수 있는 파일', extensions: TOOL_EXTS.map((e) => e.slice(1)) }],
+                  };
+                  const owner = BrowserWindow.getFocusedWindow();
+                  const r = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
+                  return r.canceled ? null : r.filePaths[0] ?? null;
+                },
+                pickFolder: async () => {
+                  const options: Electron.OpenDialogOptions = { title: '스터디 폴더 고르기', properties: ['openDirectory'] };
+                  const owner = BrowserWindow.getFocusedWindow();
+                  const r = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
+                  return r.canceled ? null : r.filePaths[0] ?? null;
+                },
+                afterSettings: (changed) => {
+                  if (changed === 'newsKeywords') void newsService.refresh();
+                  if (changed === 'studyDir') {
+                    studyService.watch();
+                    broadcastDashboard('study');
+                  }
+                  broadcastDashboard('dashboard');
+                },
+                afterWeekly: () => broadcastDashboard('weekly'),
+              }
+            : undefined,
         testMode: testModeEnv,
         context,
         getToday,
@@ -2174,6 +2309,8 @@ function start(): void {
           // 문서가 생기거나 link_raw.py 가 바뀌었을 수 있다 — VOC 문서 연결 표는 다음에 쓸 때 다시 만든다
           vocWikiPages = null;
           refreshAndBroadcast();
+          // 주간 할 일(포크): 옵시디언에서 고친 주간 파일을 다시 읽게
+          broadcastDashboard('weekly');
           // 위키 문서 색인도 같은 감시로(제외 규칙이 같다 — 3a단계 §3-1)
           void wikiDocs?.refresh('personal').catch(() => undefined);
         },

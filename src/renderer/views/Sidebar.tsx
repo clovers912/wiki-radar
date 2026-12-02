@@ -423,7 +423,7 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
       <header className="sb-head">
         <div className="brand">
           <span className="brand-name" title={`버전 ${__APP_VERSION__}`}>
-            Radar
+            클로버
           </span>
           <span className="brand-date">{formatLongDate(today)}</span>
         </div>

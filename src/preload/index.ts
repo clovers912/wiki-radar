@@ -6,6 +6,12 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { FEATURES } from '../shared/edition';
 import type { CalendarKind, CalendarRange, CalendarView, MineItem } from '../shared/calendar';
 import { IPC, type IpcReply } from '../shared/ipc';
+import { DASHBOARD_EVENT_KINDS, DASHBOARD_IPC as D, type DashboardEventKind } from '../shared/dashboardIpc';
+import type { WeeklyLineRef, WeeklyView } from '../shared/weekly';
+import type { DashboardSettings } from '../shared/dashboard';
+import type { StudyView } from '../shared/study';
+import type { GreetingView } from '../shared/greeting';
+import type { NewsView } from '../shared/news';
 import type {
   ContextInfo,
   KnowledgeSummary,
@@ -175,6 +181,7 @@ const onKnowledge = eventChannel<KnowledgeSummary>(
   (v) => isObject(v) && typeof (v as { pageCount?: unknown }).pageCount === 'number',
 );
 const onCalendarChanged = eventChannel<null>(IPC.calendarChanged, () => true);
+const onDashboardEvent = eventChannel<DashboardEventKind>(D.dashboardEvent, (v) => typeof v === 'string' && (DASHBOARD_EVENT_KINDS as readonly string[]).includes(v));
 const onContext = eventChannel<ContextInfo | null>(IPC.context, (v) => v === null || isObject(v));
 const onSettingsChanged = eventChannel<{ section: string }>(
   IPC.settingsChanged,
@@ -586,6 +593,30 @@ const api: RadarAPI = {
   dismissMine: (key: string) => invoke<MineItem[]>(IPC.dismissMine, key),
   getMineStale: () => invoke<boolean>(IPC.getMineStale),
   addToCalendar: (title: string, date: string) => invoke<void>(IPC.addToCalendar, title, date),
+  // 포크: 대시보드
+  getWeekly: (monday: string) => invoke<WeeklyView>(D.getWeekly, monday),
+  weeklyAdd: (monday: string, text: string) => invoke<WeeklyView>(D.weeklyAdd, monday, text),
+  weeklySetDone: (monday: string, ref: WeeklyLineRef, done: boolean) => invoke<WeeklyView>(D.weeklySetDone, monday, ref, done),
+  weeklyEdit: (monday: string, ref: WeeklyLineRef, text: string) => invoke<WeeklyView>(D.weeklyEdit, monday, ref, text),
+  weeklyRemove: (monday: string, ref: WeeklyLineRef) => invoke<WeeklyView>(D.weeklyRemove, monday, ref),
+  weeklyCarry: (monday: string, refs: WeeklyLineRef[]) => invoke<WeeklyView>(D.weeklyCarry, monday, refs),
+  weeklyHideCarry: (monday: string) => invoke<WeeklyView>(D.weeklyHideCarry, monday),
+  getDashboard: () => invoke<DashboardSettings>(D.getDashboard),
+  setGreetingName: (name: string) => invoke<DashboardSettings>(D.setGreetingName, name),
+  setNewsKeywords: (list: string[]) => invoke<DashboardSettings>(D.setNewsKeywords, list),
+  chooseStudyDir: () => invoke<DashboardSettings>(D.chooseStudyDir),
+  setCalendarShow: (kind: CalendarKind, on: boolean) => invoke<DashboardSettings>(D.setCalendarShow, kind, on),
+  runTool: (id: string) => invoke<void>(D.runTool, id),
+  addTool: () => invoke<DashboardSettings>(D.addTool),
+  renameTool: (id: string, name: string) => invoke<DashboardSettings>(D.renameTool, id, name),
+  removeTool: (id: string) => invoke<DashboardSettings>(D.removeTool, id),
+  moveTool: (id: string, dir: -1 | 1) => invoke<DashboardSettings>(D.moveTool, id, dir),
+  getStudy: () => invoke<StudyView>(D.getStudy),
+  openStudy: (file: string) => invoke<void>(D.openStudy, file),
+  getGreeting: () => invoke<GreetingView>(D.getGreeting),
+  getNews: () => invoke<NewsView>(D.getNews),
+  openNews: (id: string) => invoke<void>(D.openNews, id),
+  onDashboardEvent,
   // 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge: () => invoke<KnowledgeSummary>(IPC.getKnowledge),
   onKnowledge,

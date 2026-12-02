@@ -1,40 +1,65 @@
-/* 디자인 토큰 — A 관제 스코프(명세 §6). 어두운 테마 하나만 쓴다. */
+/* 디자인 토큰 — 코지(클로버) 테마. 값의 정본은 docs/design/cozy-kit.html */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* 바탕 */
-  --bg: #14202b;
-  --nav: #101921;
-  --panel: #1b2936;
-  --selected: #223345;
-  --line: #2c3f52;
-  --line-strong: #3a5068;
-  --stripe: #243446;
+  /* 킷 이름 그대로 */
+  --bg: #f7f1e6;
+  --surface: #fffaf2;
+  --surface-2: #f1e8da;
+  --line: #e6dac8;
+  --ink: #3f3530;
+  --ink-2: #6e6058;
+  --ink-3: #8f8177; /* 흐린 글(완료·날짜 밖) — 본문엔 쓰지 않음 */
+  --mint: #cfe8dc;
+  --mint-ink: #2f6b56;
+  --peach: #f8d9c8;
+  --peach-ink: #9a4a2c;
+  --butter: #f6e6b4;
+  --butter-ink: #7a5d12;
+  --lav: #e2dcf0;
+  --lav-ink: #574a86;
+  --sky: #d6e6f2;
+  --sky-ink: #2f5878;
+  --rose: #f3cfcf;
+  --rose-ink: #9b2f35;
+  --clover: #7cc19b;
+  --clover-deep: #4f9a73;
+  --r-lg: 20px;
+  --r-md: 14px;
+  --r-sm: 10px;
+  --shadow: 0 2px 0 rgba(120, 90, 60, 0.06), 0 8px 20px rgba(120, 90, 60, 0.08);
+  --shadow-pop: 0 12px 32px rgba(120, 90, 60, 0.22);
+  --scrim: rgba(63, 53, 48, 0.4);
 
-  /* 글자 */
-  --text: #e6edf3;
-  --text-2: #a3b4c4;
-  --text-3: #7f93a6;
-  --text-body: #c3d0dc; /* 메일 요약·메모 본문 */
-  --text-hover: #ffffff;
+  /* 기존 이름 — 값만 코지 팔레트로 */
+  --nav: var(--mint);
+  --panel: var(--surface);
+  --selected: #e6f1e9;
+  --line-strong: #d3c3ac;
+  --stripe: var(--surface-2);
 
-  /* 강조 */
-  --amber: #f2b04a; /* 이번 주·오늘·주요 동작 */
-  --amber-bg: #2b2a22;
-  --amber-line: #5c4a2a;
-  --coral: #f2735f; /* 지남 */
-  --coral-bg: #33262b;
-  --coral-line: #5a3a3a;
-  --cyan: #5cc8dc; /* 초점·링크·켜짐 */
-  --on-amber: #14202b;
+  --text: var(--ink);
+  --text-2: var(--ink-2);
+  --text-3: #766960; /* 본문 크기에 쓰이는 흐린 글 — 4.5:1 유지 */
+  --text-body: #4d423b;
+  --text-hover: #231b17;
+
+  --amber: var(--mint-ink); /* 이번 주·오늘·주요 동작 — 크림 위에서 글자로도 읽히는 진한 초록 */
+  --amber-bg: var(--butter);
+  --amber-line: #e8c766;
+  --coral: var(--rose-ink); /* 지남 */
+  --coral-bg: var(--rose);
+  --coral-line: #e3a9a9;
+  --cyan: var(--sky-ink); /* 링크·켜짐 */
+  --on-amber: #ffffff;
 
   /* 연휴 빗금 */
-  --holiday: repeating-linear-gradient(135deg, var(--panel) 0 5px, var(--stripe) 5px 10px);
+  --holiday: repeating-linear-gradient(135deg, var(--surface) 0 5px, var(--surface-2) 5px 10px);
 
   /* 글꼴 */
-  --font: 'IBM Plex Sans KR', 'Malgun Gothic', sans-serif;
+  --font: 'Pretendard', 'Malgun Gothic', sans-serif;
   --font-mono: Consolas, 'Cascadia Mono', 'Malgun Gothic', monospace;
-  --fs-11: 11px;
+  --fs-11: 12px;
   --fs-12: 12px;
   --fs-12-5: 12.5px;
   --fs-13: 13px;
@@ -45,10 +70,10 @@
   --fs-22: 22px;
 
   /* 모양 */
-  --radius-xs: 3px;
-  --radius-sm: 4px;
-  --radius: 6px;
-  --radius-lg: 8px;
+  --radius-xs: 6px;
+  --radius-sm: var(--r-sm);
+  --radius: var(--r-md);
+  --radius-lg: var(--r-lg);
   --hit: 44px; /* 누를 수 있는 것의 최소 크기 */
   --dot: 8px;
 }

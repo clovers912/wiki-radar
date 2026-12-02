@@ -113,6 +113,8 @@ import { CALENDAR_KINDS, MAX_RANGE_DAYS, googleAddUrl, type CalendarKind, type C
 import { checkCalendarUrl, type CalendarService } from './calendar/service';
 import { checkAddInput } from './calendar/add';
 import { checkDismissKey, type MineService } from './mine/service';
+import { registerDashboardIpc, type DashboardIpcDeps } from './dashboard/ipc';
+import { DASHBOARD_IPC, type DashboardEventKind } from '../shared/dashboardIpc';
 import type { MineItem } from '../shared/calendar';
 import type { ContextService } from './context';
 import {
@@ -464,6 +466,11 @@ export function broadcastMailAnalysis(key: string): void {
 /** 메일 수집 상태(2.15단계 — 설정 › 메일 받기 칸) */
 export function broadcastMailCollect(status: MailCollectStatus): void {
   broadcast(IPC.mailCollect, status, '메일 수집 상태');
+}
+
+/** 대시보드 조각이 바뀜(주간 파일 · 설정 · 스터디 · 뉴스 · 인사) — 화면이 그 조각만 다시 읽는다 */
+export function broadcastDashboard(kind: DashboardEventKind): void {
+  broadcast(DASHBOARD_IPC.dashboardEvent, kind, '대시보드 변경');
 }
 
 /** 달력이 새로 받아졌거나 주소가 바뀜 — 화면이 getCalendar 로 다시 읽는다 */
@@ -878,6 +885,8 @@ export interface IpcDeps {
   // ---- 포크: 달력. 없으면 그 핸들러를 등록하지 않는다
   calendar?: Pick<CalendarService, 'view' | 'setUrl'>;
   mine?: Pick<MineService, 'list' | 'dismiss' | 'stale'>;
+  /** 포크: 대시보드(주간 할 일 · 업무딸깍 · 스터디 · 인사 · 뉴스). 없으면 그 핸들러를 등록하지 않는다 */
+  dashboard?: DashboardIpcDeps;
   /** 시험 모드면 루프백 http 주소도 허용(주소 검사용) */
   testMode?: boolean;
   /** 위키 메뉴(반영 대기열) 켜짐. 없으면 WIKI_MENU_ENABLED — 시험이 덮어쓴다 */
@@ -1236,6 +1245,8 @@ export function registerIpc(deps: IpcDeps): void {
       return mine.dismiss(ok);
     });
   }
+
+  if (deps.dashboard) registerDashboardIpc(handle as (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => void, deps.dashboard);
 
   // ---- 3단계(포크): 판단 대기함·맥락 리콜 -------------------------------------------------
   const { knowledge, context } = deps;

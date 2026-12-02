@@ -1254,7 +1254,7 @@ button.link-row:hover .link-row-name {
   border-radius: 8px;
   background: var(--line-strong);
   color: var(--text);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
@@ -1276,7 +1276,7 @@ button.link-row:hover .link-row-name {
   background: var(--panel);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-pop);
   color: var(--text-2);
   font-size: var(--fs-13);
   user-select: text;

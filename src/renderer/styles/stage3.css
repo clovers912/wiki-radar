@@ -2,9 +2,9 @@
 
 :root {
   /* "지금 작업" 패널(3단계 명세 §2 시안 색) */
-  --ctx-bg: #15303a;
-  --ctx-line: #2b5e6b;
-  --ctx-accent: #5cc8dc;
+  --ctx-bg: var(--mint);
+  --ctx-line: var(--clover);
+  --ctx-accent: var(--clover-deep);
 }
 
 /* ── 풀스크린: 판단·맥락 화면 ── */
@@ -289,7 +289,7 @@
 }
 
 .ctx-doc:hover {
-  background: rgba(92, 200, 220, 0.08);
+  background: rgba(79, 154, 115, 0.1);
 }
 
 .ctx-doc-title {
