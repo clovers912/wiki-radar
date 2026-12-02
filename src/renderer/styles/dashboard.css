@@ -223,7 +223,7 @@
 .dash .cal-day + .cal-day { border-left: 0; }
 .dash .cal-day.is-sat,
 .dash .cal-day.is-sun { background: var(--surface-2); }
-.dash .cal-row.is-selweek .cal-day { background: #eaf3ec; }
+.dash .cal-day.is-selweek { background: #eaf3ec; }
 .dash .cal-day.is-today { background: var(--butter); box-shadow: inset 0 0 0 2px #e8c766; }
 .dash .cal-day.is-today .cal-day-num { background: transparent; color: var(--butter-ink); padding: 0; }
 .dash .cal-day.is-holiday .cal-day-num,

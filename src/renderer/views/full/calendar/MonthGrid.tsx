@@ -6,7 +6,8 @@ import { cls } from '../../../lib/cls';
 import { formatLongDate } from '../../../lib/date';
 import type { GridDay } from '../../../lib/calendarGrid';
 
-const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
+// 구글 캘린더와 같이 일요일부터(2026-12-02 소유자 요청). 고른 주(주간 할 일의 월~일)는 칸마다 칠한다
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
 /** 업무 ■(둥근 네모) · 개인 ●(동그라미) — 색만으로 구분하지 않는다 */
 export const CALENDAR_SHAPE: Record<CalendarKind, 'w' | 'p'> = { work: 'w', personal: 'p' };
@@ -46,7 +47,7 @@ export function MonthGrid({ weeks, allOf, selMonday, onPickDay, onAddDay }: Mont
       <div className="cal-grid" role="grid" aria-label="한 달 달력" data-testid="cal-grid">
         <div className="cal-row cal-row--head" role="row">
           {WEEKDAYS.map((w, i) => (
-            <div key={w} role="columnheader" className={cls('cal-wd', i === 5 && 'is-sat', i === 6 && 'is-sun')}>
+            <div key={w} role="columnheader" className={cls('cal-wd', i === 6 && 'is-sat', i === 0 && 'is-sun')}>
               {w}
             </div>
           ))}
@@ -54,9 +55,8 @@ export function MonthGrid({ weeks, allOf, selMonday, onPickDay, onAddDay }: Mont
         {weeks.map((week) => (
           <div
             key={week[0].date}
-            className={cls('cal-row', selMonday !== undefined && weekOf(week[0].date).monday === selMonday && 'is-selweek')}
+            className="cal-row"
             role="row"
-            data-selweek={selMonday !== undefined && weekOf(week[0].date).monday === selMonday ? 'true' : undefined}
           >
             {week.map((day, i) => (
               <div
@@ -67,9 +67,11 @@ export function MonthGrid({ weeks, allOf, selMonday, onPickDay, onAddDay }: Mont
                   !day.inMonth && 'is-out',
                   day.today && 'is-today',
                   day.holiday !== undefined && 'is-holiday',
-                  i === 6 && 'is-sun',
-                  i === 5 && 'is-sat',
+                  i === 0 && 'is-sun',
+                  i === 6 && 'is-sat',
+                  selMonday !== undefined && weekOf(day.date).monday === selMonday && 'is-selweek',
                 )}
+                data-selweek={selMonday !== undefined && weekOf(day.date).monday === selMonday ? 'true' : undefined}
                 data-testid="cal-day"
                 data-date={day.date}
                 data-today={day.today ? 'true' : undefined}

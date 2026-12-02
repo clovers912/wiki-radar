@@ -31,9 +31,13 @@ function fromDay(day: number): string {
   return `${y}-${m}-${d}`;
 }
 
-/** 월요일=0 … 일요일=6 */
-function mondayIndex(ymd: string): number {
-  return (weekdayIndex(parseYmd(ymd)!) + 6) % 7;
+/** 주의 첫날 — 'mon'(월~일, 주간 할 일·그래프의 주) · 'sun'(일~토, 구글 캘린더와 같은 한 달 달력) */
+export type WeekStart = 'mon' | 'sun';
+
+/** 주의 첫날=0 … 마지막 날=6 */
+function startIndex(ymd: string, start: WeekStart): number {
+  const w = weekdayIndex(parseYmd(ymd)!); // 일요일=0
+  return start === 'sun' ? w : (w + 6) % 7;
 }
 
 function parseMonth(month: string): { year: number; month: number } {
@@ -51,15 +55,15 @@ export function shiftMonth(month: string, n: number): string {
   return `${String(Math.floor(idx / 12)).padStart(4, '0')}-${String((idx % 12) + 1).padStart(2, '0')}`;
 }
 
-/** 그 달 화면의 첫 월요일 ~ 마지막 일요일(양끝 포함) */
-export function monthRange(month: string): CalendarRange {
+/** 그 달 화면의 첫 주 첫날 ~ 마지막 주 끝날(양끝 포함). 기본은 월~일 */
+export function monthRange(month: string, start: WeekStart = 'mon'): CalendarRange {
   const { year, month: mo } = parseMonth(month);
   const first = `${month}-01`;
   const lastDay = Math.round(Date.UTC(year, mo, 0) / DAY_MS); // 다음 달 0일 = 이번 달 말일
   const last = fromDay(lastDay);
   return {
-    from: fromDay(toDay(first) - mondayIndex(first)),
-    to: fromDay(lastDay + (6 - mondayIndex(last))),
+    from: fromDay(toDay(first) - startIndex(first, start)),
+    to: fromDay(lastDay + (6 - startIndex(last, start))),
   };
 }
 
@@ -68,15 +72,16 @@ function compareInDay(a: CalEvent, b: CalEvent): number {
   return (a.time ?? '').localeCompare(b.time ?? '') || a.start.localeCompare(b.start) || a.title.localeCompare(b.title, 'ko');
 }
 
-/** 주 단위(월~일) 그리드. 여러 날 일정은 걸친 칸마다 들어간다. */
+/** 주 단위 그리드(기본 월~일, 'sun' 이면 일~토). 여러 날 일정은 걸친 칸마다 들어간다. */
 export function buildMonthGrid(
   month: string,
   events: CalEvent[],
   holidays: Holiday[],
   today: string,
   maxPerDay: number,
+  start: WeekStart = 'mon',
 ): GridDay[][] {
-  const range = monthRange(month);
+  const range = monthRange(month, start);
   const from = toDay(range.from);
   const to = toDay(range.to);
   const byDay = new Map<number, CalEvent[]>();

@@ -96,3 +96,16 @@ describe('upcoming', () => {
     expect(upcoming(events, '2026-12-14', 7).map((e) => e.uid)).toEqual(['span', 'd14', 'd16am', 'd16pm', 'd20']);
   });
 });
+
+describe('일요일 시작(구글 캘린더와 같게)', () => {
+  it('monthRange sun: 2026-12 는 11/29(일) ~ 1/2(토)', () => {
+    expect(monthRange('2026-12', 'sun')).toEqual({ from: '2026-11-29', to: '2027-01-02' });
+    // 2026-11-01 은 일요일 — 앞 달 칸이 없다
+    expect(monthRange('2026-11', 'sun').from).toBe('2026-11-01');
+  });
+  it('buildMonthGrid sun: 줄마다 일요일로 시작', () => {
+    const grid = buildMonthGrid('2026-12', [], [], '2026-12-14', 3, 'sun');
+    expect(grid[0][0].date).toBe('2026-11-29');
+    expect(grid.every((w) => new Date(`${w[0].date}T00:00:00Z`).getUTCDay() === 0)).toBe(true);
+  });
+});

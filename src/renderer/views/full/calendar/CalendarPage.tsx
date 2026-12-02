@@ -85,10 +85,10 @@ export function CalendarPage({ today, onOpenSettings, onOpenMail }: CalendarPage
   const allEvents = view?.events;
   const events = useMemo(() => (allEvents ? filterShown(allEvents, show) : undefined), [allEvents, show]);
   const holidays = view?.holidays;
-  const weeks = useMemo(() => buildMonthGrid(month, events ?? [], holidays ?? [], today, MAX_PER_DAY), [month, events, holidays, today]);
+  const weeks = useMemo(() => buildMonthGrid(month, events ?? [], holidays ?? [], today, MAX_PER_DAY, 'sun'), [month, events, holidays, today]);
   const full = useMemo(() => {
     const map = new Map<string, NonNullable<typeof events>>();
-    for (const d of buildMonthGrid(month, events ?? [], [], today, Infinity).flat()) map.set(d.date, d.events);
+    for (const d of buildMonthGrid(month, events ?? [], [], today, Infinity, 'sun').flat()) map.set(d.date, d.events);
     return map;
   }, [month, events, today]);
   const noUrl = view !== null && CALENDAR_KINDS.every((k) => !view.status[k]?.set);

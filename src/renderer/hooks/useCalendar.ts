@@ -69,6 +69,9 @@ export function useCalendarRange(range: CalendarRange | null): CalendarHook {
 }
 
 export function useCalendar(month: string): CalendarHook {
-  const range = monthRange(month);
+  // 한 달 달력은 일요일부터(일~토), 주별 그래프는 월~일 — 두 범위를 모두 덮게 받는다
+  const sun = monthRange(month, 'sun');
+  const mon = monthRange(month, 'mon');
+  const range = { from: sun.from < mon.from ? sun.from : mon.from, to: sun.to > mon.to ? sun.to : mon.to };
   return useCalendarRange(range);
 }

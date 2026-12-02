@@ -59,7 +59,10 @@ test.describe('대시보드 — 주간 할 일 · 주 고르기 · 켜고 끄기
     await full.locator('[data-testid="cal-day"][data-date="2026-12-16"]').click({ position: { x: 10, y: 60 } });
     await expect(full.getByTestId('weekly-panel')).toHaveAttribute('data-monday', '2026-12-14');
     await expect(full.locator('#weekly-title')).toContainText('12월 3주차');
-    await expect(full.locator('.cal-row[data-selweek="true"] [data-date="2026-12-16"]')).toHaveCount(1);
+    // 일요일부터인 달력에서도 고른 주는 월~일 칸(12/14~12/20)만 칠한다
+    await expect(full.locator('[data-testid="cal-day"][data-selweek="true"]')).toHaveCount(7);
+    await expect(full.locator('[data-testid="cal-day"][data-selweek="true"]').first()).toHaveAttribute('data-date', '2026-12-14');
+    await expect(full.locator('[data-testid="cal-wd-first"], .cal-wd').first()).toHaveText('일');
     await full.getByTestId('weekly-this-week').click();
     await expect(full.getByTestId('weekly-panel')).toHaveAttribute('data-monday', '2026-12-07');
   });
