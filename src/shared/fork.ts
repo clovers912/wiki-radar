@@ -12,3 +12,6 @@ export const REPLY_DRAFT_OFF = '회신 초안은 쓰지 않습니다(이 PC 설�
 export function requireReplyDraftEnabled(enabled: boolean = REPLY_DRAFT_ENABLED): void {
   if (!enabled) throw new Error(REPLY_DRAFT_OFF);
 }
+
+/** 달력 화면 · 핸들러 문지기 — 포크 전용(구글 캘린더 비공개 iCal 주소 두 개를 읽는다) */
+export const CALENDAR_ENABLED = true;
