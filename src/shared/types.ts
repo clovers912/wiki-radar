@@ -1,7 +1,7 @@
 // main ↔ preload ↔ renderer 가 공유하는 데이터 계약.
 // 이 파일은 순수 타입만 둔다(런타임 코드 없음). 바꿀 때는 세 쪽을 함께 고친다.
 
-import type { CalendarKind, CalendarRange, CalendarView } from './calendar';
+import type { CalendarKind, CalendarRange, CalendarView, MineItem } from './calendar';
 
 /** 할 일 상태. 기존 `_todo-sync`(build_todo.py·sync_todo.py)와 같은 네 값이다. */
 export type TaskStatus = 'open' | 'wip' | 'done' | 'notmine';
@@ -1996,6 +1996,12 @@ export interface RadarAPI {
   setCalendarUrl(kind: CalendarKind, url: string | null): Promise<CalendarView['status']>;
   /** 새로 받았거나 주소가 바뀔 때마다 */
   onCalendarChanged(cb: () => void): () => void;
+  /** 메일 현황(내 몫 · 회신 대기) — 본문은 싣지 않는다 */
+  getMine(): Promise<MineItem[]>;
+  /** 「확인함」(req:/brief: 키만) 뒤의 목록 */
+  dismissMine(key: string): Promise<MineItem[]>;
+  /** mine.json 생성이 24시간을 넘었는가 */
+  getMineStale(): Promise<boolean>;
 
   // ---- 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge(): Promise<KnowledgeSummary>;

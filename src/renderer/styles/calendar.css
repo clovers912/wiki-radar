@@ -25,6 +25,7 @@
 
 .cal-side {
   min-width: 0;
+  padding-left: 20px;
   border-left: 1px solid var(--line);
 }
 
@@ -341,4 +342,86 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* ── 오른쪽 열: 메일 현황(설계 §5.6) ── */
+.mine {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mine-title {
+  font-size: var(--fs-13);
+  color: var(--text-2);
+}
+
+.mine-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mine-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-12-5);
+}
+
+.mine-row[data-overdue='true'] {
+  border-color: var(--coral-line);
+}
+
+.mine-row-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-12);
+}
+
+.mine-kind {
+  color: var(--text-2);
+}
+
+.mine-kind--reply {
+  color: var(--amber);
+}
+
+.mine-due {
+  margin-left: auto;
+  color: var(--text-3);
+}
+
+.mine-due.is-overdue {
+  color: var(--coral);
+  font-weight: 600;
+}
+
+.mine-subject {
+  text-align: left;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.mine-from {
+  color: var(--text-3);
+  font-size: var(--fs-12);
+}
+
+.mine-text {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mine-ack {
+  align-self: flex-start;
 }

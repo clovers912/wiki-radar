@@ -220,6 +220,9 @@ export const IPC = {
   getCalendar: 'radar:getCalendar',
   setCalendarUrl: 'radar:setCalendarUrl',
   calendarChanged: 'radar:calendarChanged', // main → renderer 이벤트
+  getMine: 'radar:getMine',
+  dismissMine: 'radar:dismissMine',
+  getMineStale: 'radar:getMineStale',
   // 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge: 'radar:getKnowledge',
   knowledge: 'radar:knowledge', // main → renderer 이벤트

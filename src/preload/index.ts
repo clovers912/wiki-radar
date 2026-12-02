@@ -4,7 +4,7 @@
 // sandbox 프리로드라 electron 말고 Node 모듈은 import 하지 않는다(공유 상수는 번들에 들어간다).
 import { contextBridge, ipcRenderer } from 'electron';
 import { FEATURES } from '../shared/edition';
-import type { CalendarKind, CalendarRange, CalendarView } from '../shared/calendar';
+import type { CalendarKind, CalendarRange, CalendarView, MineItem } from '../shared/calendar';
 import { IPC, type IpcReply } from '../shared/ipc';
 import type {
   ContextInfo,
@@ -582,6 +582,9 @@ const api: RadarAPI = {
   getCalendar: (range: CalendarRange) => invoke<CalendarView>(IPC.getCalendar, range),
   setCalendarUrl: (kind: CalendarKind, url: string | null) => invoke<CalendarView['status']>(IPC.setCalendarUrl, kind, url),
   onCalendarChanged,
+  getMine: () => invoke<MineItem[]>(IPC.getMine),
+  dismissMine: (key: string) => invoke<MineItem[]>(IPC.dismissMine, key),
+  getMineStale: () => invoke<boolean>(IPC.getMineStale),
   // 3단계(포크): 판단 대기함·맥락 리콜
   getKnowledge: () => invoke<KnowledgeSummary>(IPC.getKnowledge),
   onKnowledge,

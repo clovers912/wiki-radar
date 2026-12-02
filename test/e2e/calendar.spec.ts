@@ -2,11 +2,12 @@
 // 설정 › 달력에 두 주소 저장 → 풀스크린 첫 화면이 달력, 오늘 2026-12-14 의 12-16 칸에 「[법정필수] 촬영」, 12-19 칸에 「+N」,
 // 사이드바 다가오는 일정에 「[법정필수] 촬영」. 저장한 주소는 화면·데이터 폴더의 평문 파일·로그에 남지 않는다. 먼저 `npm run package`.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test, expect, type ElectronApplication, type Page } from '@playwright/test';
 import { CALENDAR_ENABLED } from '../../src/shared/fork';
-import { PROJECT_ROOT, closeApp, launchSandboxApp, userDataDirOf, watchLogs, windowByMode, windowVisibility, type AppLogs, type WikiSandbox } from './app';
+import { PROJECT_ROOT, closeApp, createWikiSandbox, launchSandboxApp, userDataDirOf, watchLogs, windowByMode, windowVisibility, type AppLogs, type WikiSandbox } from './app';
 
 const TODAY = '2026-12-14';
 const SHOOT = '[법정필수] 촬영';
@@ -155,5 +156,64 @@ test.describe('달력 — 한 달 화면 · 설정 · 사이드바', () => {
     expect(leaks).toEqual([]);
     expect([...logs.main, ...logs.renderer].filter((l) => l.includes(needle))).toEqual([]);
     expect(ics.requests.filter((r) => r.startsWith('GET /work.ics')).length).toBeGreaterThan(0);
+  });
+});
+
+test.describe('달력 — 메일 현황(내 몫 · 회신 대기)', () => {
+  let mailData: string;
+  let sandbox: WikiSandbox;
+  let app: ElectronApplication | undefined;
+
+  const mineJson = {
+    version: 1,
+    generated: '2020-01-01T00:00:00',
+    items: [
+      { key: 'req:aaa', kind: 'request', mail: 'raw/mail/x/2026-12-12_a.md', subject: '견적서 제출 요청', from: '김팀장', date: '2026-12-12', due: '2026-12-18', replied: false },
+      { key: 'brief:DF-040', kind: 'brief', word: 'KGESA', mail: 'raw/mail/x/2026-12-13_b.md', subject: 'KGESA 데일리', from: '박', date: '2026-12-13', text: 'DF-040 검수 요청드립니다', replied: false },
+      { key: 'req:old', kind: 'request', mail: 'raw/mail/x/old.md', subject: '아주 오래된 요청', from: '이', date: '2026-10-01', replied: false },
+      { key: 'req:done', kind: 'request', mail: 'raw/mail/x/done.md', subject: '이미 회신한 요청', from: '이', date: '2026-12-12', replied: true },
+    ],
+  };
+
+  const launch = async (): Promise<Page> => {
+    ({ app } = await launchSandboxApp({ today: TODAY, sandbox, disposeOnClose: false, env: { WIKI_RADAR_MAIL_DATA: mailData } }));
+    const sb = await windowByMode(app, 'sidebar');
+    await sb.getByTestId('btn-full').click();
+    const full = await windowByMode(app, 'full');
+    await expect(full.getByTestId('full')).toHaveAttribute('data-page', 'calendar');
+    return full;
+  };
+
+  test.beforeAll(() => {
+    mailData = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-mine-e2e-'));
+    fs.writeFileSync(path.join(mailData, 'mine.json'), JSON.stringify(mineJson), 'utf8');
+    sandbox = createWikiSandbox();
+  });
+
+  test.afterAll(async () => {
+    if (app) await closeApp(app);
+    sandbox?.dispose();
+    fs.rmSync(mailData, { recursive: true, force: true });
+  });
+
+  test('요청 1 · 브리핑 1만 보이고, 「확인함」 뒤 앱을 다시 띄워도 브리핑이 없다', async () => {
+    let full = await launch();
+    const panel = full.getByTestId('mine-panel');
+    await expect(panel.getByTestId('mine-row')).toHaveCount(2, { timeout: 15_000 });
+    await expect(panel.locator('[data-kind="request"]')).toContainText('견적서 제출 요청');
+    await expect(panel.locator('[data-kind="request"]')).toContainText('기한 12/18');
+    await expect(panel.locator('[data-kind="brief"]').getByTestId('mine-text')).toHaveText('DF-040 검수 요청드립니다');
+    await expect(panel.getByTestId('mine-stale')).toContainText('하루 넘게');
+    await panel.locator('[data-key="brief:DF-040"]').getByTestId('mine-ack').click();
+    await expect(panel.getByTestId('mine-row')).toHaveCount(1);
+    await expect(panel.locator('[data-kind="brief"]')).toHaveCount(0);
+    await closeApp(app as ElectronApplication);
+    app = undefined;
+
+    full = await launch();
+    await expect(full.getByTestId('mine-panel').getByTestId('mine-row')).toHaveCount(1, { timeout: 15_000 });
+    await expect(full.getByTestId('mine-panel').locator('[data-kind="brief"]')).toHaveCount(0);
+    // 수집기 원장은 앱이 건드리지 않는다
+    expect(JSON.parse(fs.readFileSync(path.join(mailData, 'mine.json'), 'utf8'))).toEqual(mineJson);
   });
 });

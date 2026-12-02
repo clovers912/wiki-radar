@@ -5,6 +5,8 @@ import { CALENDAR_KINDS, CALENDAR_LABEL, type CalendarView } from '../../../../s
 import { IconSettings } from '../../../components/Icons';
 import { useCalendar } from '../../../hooks/useCalendar';
 import { buildMonthGrid, monthOf, shiftMonth } from '../../../lib/calendarGrid';
+import { useMine } from '../../../hooks/useMine';
+import { MinePanel } from './MinePanel';
 import { MonthGrid } from './MonthGrid';
 
 /** 칸 하나에 보이는 일정 수 — 넘치면 「+N」 */
@@ -43,13 +45,16 @@ function monthTitle(month: string): string {
 export interface CalendarPageProps {
   today: string;
   onOpenSettings: () => void;
+  /** 메일 화면에서 그 메일 열기(메일함 키) */
+  onOpenMail: (mailKey: string) => void;
 }
 
-export function CalendarPage({ today, onOpenSettings }: CalendarPageProps): ReactElement {
+export function CalendarPage({ today, onOpenSettings, onOpenMail }: CalendarPageProps): ReactElement {
   // 사람이 ‹ › 로 고른 달. 고르지 않았으면(null) 오늘의 달을 따른다 — 스냅샷이 늦게 와 오늘이 바뀌어도(시험 시계·자정) 맞는 달
   const [chosen, setChosen] = useState<string | null>(null);
   const month = chosen ?? monthOf(today);
   const { view, error } = useCalendar(month);
+  const mine = useMine();
   const events = view?.events;
   const holidays = view?.holidays;
   const weeks = useMemo(() => buildMonthGrid(month, events ?? [], holidays ?? [], today, MAX_PER_DAY), [month, events, holidays, today]);
@@ -109,8 +114,10 @@ export function CalendarPage({ today, onOpenSettings }: CalendarPageProps): Reac
         {/* 달마다 새로 그린다 — 펼친 「+N」 목록이 다른 달로 따라가지 않게 */}
         <MonthGrid key={month} weeks={weeks} allOf={(date) => full.get(date) ?? []} />
       </div>
-      {/* 오른쪽 열: 메일 현황 자리(설계 §5.6) — 나중 작업이 채운다 */}
-      <div className="cal-side" data-testid="cal-side" />
+      {/* 오른쪽 열: 메일 현황(설계 §5.6) */}
+      <div className="cal-side" data-testid="cal-side">
+        <MinePanel mine={mine} onOpenMail={onOpenMail} />
+      </div>
     </main>
   );
 }

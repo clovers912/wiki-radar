@@ -46,3 +46,28 @@ export interface CalendarView {
 }
 
 export const CALENDAR_REFRESH_MINUTES = 10;
+
+// ---- 메일 현황(내 몫 · 회신 대기, 설계 §5.6) ----
+export type MineKind = 'request' | 'brief' | 'reply';
+export interface MineItem {
+  /** `req:…` · `brief:…`(수집기 키) 또는 `reply:<할 일 id>` */
+  key: string;
+  kind: MineKind;
+  subject: string;
+  from?: string;
+  /** 메일 날짜 YYYY-MM-DD(회신 대기는 할 일이 열린 날) */
+  date: string;
+  due?: string;
+  /** 브리핑 원문 한 줄(요청에는 본문을 싣지 않는다) */
+  text?: string;
+  /** 볼트 기준 메일 경로(또는 메일 ID) */
+  mail?: string;
+  /** 메일 화면에서 열 메일 키(main 이 메일함에서 찾았을 때만) */
+  mailKey?: string;
+  overdue: boolean;
+}
+export const MINE_RECENT_DAYS = 7;
+export const MINE_OVERDUE_KEEP_DAYS = 7;
+/** mine.json 생성이 이보다 오래되면 「메일 판단이 안 돌았다」 */
+export const MINE_STALE_HOURS = 24;
+export const MINE_DISMISS_KEY_MAX = 300;

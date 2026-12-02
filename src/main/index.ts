@@ -97,6 +97,8 @@ import { ContextService } from './context';
 import { startContextWatcher } from './contextWatcher';
 import { KnowledgeService } from './knowledge';
 import { CalendarService, nextCalendarHop } from './calendar/service';
+import { MineService, mineDataDir } from './mine/service';
+import { MAIL_KEY_RE } from './wiki/checkbox';
 import { MIRROR_REL, mirrorRange, renderMirror, writeMirror } from './calendar/mirror';
 import { CALENDAR_ENABLED } from '../shared/fork';
 import { CALENDAR_REFRESH_MINUTES } from '../shared/calendar';
@@ -356,6 +358,16 @@ function start(): void {
         holidays: config.holidays,
         onChange: broadcastCalendar,
         afterRefresh: () => updateCalendarMirror(),
+      })
+    : null;
+  // 메일 현황(포크): 수집기 mine.json + 열린 「회신:」 할 일. 확인함은 앱 데이터 폴더에 따로
+  const mineService = CALENDAR_ENABLED
+    ? new MineService({
+        collectorDir: mineDataDir(process.env),
+        stateFile: path.join(dataDir, 'mine-dismissed.json'),
+        tasks: () => snapshots.current().tasks,
+        today: getToday,
+        mailKeyOf: (ref) => (MAIL_KEY_RE.test(ref) ? ref : mailbox?.entryOfPath(ref)?.key),
       })
     : null;
   // 위키 사본(_private/mgmt/달력.md): 받기를 마칠 때마다. 볼트가 없거나 두 주소 모두 없으면 쓰지 않는다
@@ -1994,6 +2006,7 @@ function start(): void {
         windows: windowControl,
         knowledge,
         calendar: calendarService ?? undefined,
+        mine: mineService ?? undefined,
         testMode: testModeEnv,
         context,
         getToday,

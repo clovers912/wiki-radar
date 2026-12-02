@@ -111,6 +111,8 @@ import { isReflectRunning, runReflect, stopActiveReflect, type ReflectHistory } 
 import type { KnowledgeService } from './knowledge';
 import { CALENDAR_KINDS, MAX_RANGE_DAYS, type CalendarKind, type CalendarRange, type CalendarView } from '../shared/calendar';
 import { checkCalendarUrl, type CalendarService } from './calendar/service';
+import { checkDismissKey, type MineService } from './mine/service';
+import type { MineItem } from '../shared/calendar';
 import type { ContextService } from './context';
 import {
   MAX_NOTE_LENGTH,
@@ -874,6 +876,7 @@ export interface IpcDeps {
   knowledge?: KnowledgeService;
   // ---- 포크: 달력. 없으면 그 핸들러를 등록하지 않는다
   calendar?: Pick<CalendarService, 'view' | 'setUrl'>;
+  mine?: Pick<MineService, 'list' | 'dismiss' | 'stale'>;
   /** 시험 모드면 루프백 http 주소도 허용(주소 검사용) */
   testMode?: boolean;
   context?: Pick<ContextService, 'current'>;
@@ -1209,6 +1212,17 @@ export function registerIpc(deps: IpcDeps): void {
         if (problem) throw new Error(problem);
       }
       return calendar.setUrl(kind as CalendarKind, url as string | null);
+    });
+  }
+
+  const { mine } = deps;
+  if (mine) {
+    handle(IPC.getMine, (): MineItem[] => mine.list());
+    handle(IPC.getMineStale, (): boolean => mine.stale());
+    handle(IPC.dismissMine, (_event, key): MineItem[] => {
+      const ok = checkDismissKey(key);
+      if (!ok) throw new Error('잘못된 요청입니다: 확인함 키');
+      return mine.dismiss(ok);
     });
   }
 

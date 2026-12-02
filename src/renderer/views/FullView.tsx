@@ -1302,7 +1302,14 @@ export function FullView({ state, reload }: SnapshotHook): ReactElement {
         onSidebar={toSidebar}
       />
       {page === 'calendar' && CALENDAR_ENABLED ? (
-        <CalendarPage today={today} onOpenSettings={() => openSettingsTab('calendar')} />
+        <CalendarPage
+          today={today}
+          onOpenSettings={() => openSettingsTab('calendar')}
+          onOpenMail={(key) => {
+            setPage('mail');
+            openMailTarget(key);
+          }}
+        />
       ) : page === 'setup' ? (
         <SettingsView
           tab={settingsTab}
