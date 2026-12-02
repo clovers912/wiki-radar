@@ -208,7 +208,7 @@ function FullNav({ snapshot, today, page, queueCount, voc, mail, wiki, setup, kn
   return (
     <nav className="fv-nav" aria-label="보기">
       <div className="brand brand--nav">
-        <span className="brand-name">Radar</span>
+        <span className="brand-name">클로버</span>
         <span className="brand-date">{formatLongDate(today)}</span>
       </div>
       <ul className="nav-list">
@@ -1548,7 +1548,7 @@ function TitleBar({
     <header className="titlebar">
       <div className="titlebar-deco" aria-hidden="true">
         <span className="titlebar-mark" />
-        <span className="titlebar-app">Radar</span>
+        <span className="titlebar-app">클로버</span>
         <span className="titlebar-version" data-testid="app-version">v{__APP_VERSION__}</span>
         <span className="titlebar-sep">/</span>
         <span className="titlebar-page">{title}</span>

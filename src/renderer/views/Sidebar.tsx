@@ -444,7 +444,7 @@ export function Sidebar({ state, reload }: SnapshotHook): ReactElement {
           >
             <IconPin size={18} />
           </button>
-          <button type="button" className="icon-btn" data-testid="btn-quit" aria-label="Radar 종료" title="종료" onClick={quit}>
+          <button type="button" className="icon-btn" data-testid="btn-quit" aria-label="클로버 종료" title="종료" onClick={quit}>
             <IconPower size={18} />
           </button>
         </div>

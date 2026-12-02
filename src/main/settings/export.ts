@@ -120,7 +120,7 @@ export function parseSettingsImport(text: string): ParsedImport {
     throw new Error('설정 파일이 JSON 이 아닙니다');
   }
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
-  if (!r || r.kind !== SETTINGS_EXPORT_KIND) throw new Error('Radar 설정 내보내기 파일이 아닙니다(kind)');
+  if (!r || r.kind !== SETTINGS_EXPORT_KIND) throw new Error('클로버 설정 내보내기 파일이 아닙니다(kind)');
   if (r.version !== SETTINGS_EXPORT_VERSION) throw new Error('설정 파일 형식이 다릅니다(version)');
   const skipped: Record<string, string[]> = {};
   const out: ParsedImport = { app: {}, skipped };

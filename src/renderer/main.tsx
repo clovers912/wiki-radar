@@ -28,7 +28,7 @@ function readMode(search: string): WindowMode {
 
 const mode = readMode(window.location.search);
 document.documentElement.dataset.mode = mode;
-document.title = mode === 'sidebar' ? 'Radar 사이드바' : 'Radar';
+document.title = mode === 'sidebar' ? '클로버 사이드바' : '클로버';
 
 const container = document.getElementById('root');
 if (container) {

@@ -476,7 +476,7 @@ async function closeWindow(target: ElectronApplication, which: 'sidebar' | 'full
   }, which);
 }
 
-test('7. 창 닫기: 기본은 숨김 → 트레이 클릭으로 다시 · 풀스크린 닫기 → 사이드바 · 「Radar 끝내기」 저장 → 사이드바 닫기로 앱 종료', async () => {
+test('7. 창 닫기: 기본은 숨김 → 트레이 클릭으로 다시 · 풀스크린 닫기 → 사이드바 · 「클로버 끝내기」 저장 → 사이드바 닫기로 앱 종료', async () => {
   test.setTimeout(150_000);
   const dataDir = tempDir('wiki-radar-e2e-s212-7-');
   app = await launchApp({ wiki: FIXTURE_WIKI, dataDir });
@@ -495,7 +495,7 @@ test('7. 창 닫기: 기본은 숨김 → 트레이 클릭으로 다시 · 풀�
   await expect.poll(async () => (await windowVisibility(a)).sidebar).toBe(true);
   expect((await windowVisibility(a)).full).toBe(false);
 
-  // 「Radar 끝내기」 저장
+  // 「클로버 끝내기」 저장
   await sidebar.getByTestId('btn-full').click();
   await full.getByTestId('nav-setup').click();
   await full.getByTestId('settings-tab-notify').click();

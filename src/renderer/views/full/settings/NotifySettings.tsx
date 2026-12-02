@@ -1,5 +1,5 @@
 // 설정 › 알림(2.9단계 명세 §8-4): 종류별로 Windows 알림 / 알림함만 / 끔, 아침 요약 시각, 업무 시간(평일만·공휴일 제외), 내용 숨김.
-// 2.12단계 §6-1: 조용한 시간 · 전체 화면·발표 중 보류 · 소리, 「창」 묶음(창 닫기: 트레이로 숨기기 / Radar 끝내기 — app-settings.json 의 shell).
+// 2.12단계 §6-1: 조용한 시간 · 전체 화면·발표 중 보류 · 소리, 「창」 묶음(창 닫기: 트레이로 숨기기 / 클로버 끝내기 — app-settings.json 의 shell).
 // [저장]은 다시 시작 없이 바로 적용된다(main 이 판정을 한 번 다시 돈다). 오늘 마감 알림 시각·하루 한도·묶음은 고정.
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { FEATURES } from '../../../../shared/edition';
@@ -43,7 +43,7 @@ export interface NotifySettingsProps {
 
 const CLOSE_CHOICES: readonly { value: ShellSettings['closeAction']; label: string; testid: string }[] = [
   { value: 'tray', label: '트레이로 숨기기 — 트레이 아이콘·Ctrl+Alt+R 로 다시', testid: 'shell-close-tray' },
-  { value: 'quit', label: 'Radar 끝내기', testid: 'shell-close-quit' },
+  { value: 'quit', label: '클로버 끝내기', testid: 'shell-close-quit' },
 ];
 
 export function NotifySettings({ notify, panelId, tabId }: NotifySettingsProps): ReactElement {
@@ -281,7 +281,7 @@ export function NotifySettings({ notify, panelId, tabId }: NotifySettingsProps):
                 );
               })}
             </div>
-            <p className="field-note">풀스크린을 닫으면 언제나 사이드바로 갑니다. 사이드바의 종료 단추는 언제나 Radar 를 끝냅니다.</p>
+            <p className="field-note">풀스크린을 닫으면 언제나 사이드바로 갑니다. 사이드바의 종료 단추는 언제나 클로버를 끝냅니다.</p>
           </fieldset>
         )}
 

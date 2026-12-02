@@ -823,7 +823,7 @@ export async function closeApp(
 ): Promise<void> {
   if (closedApps.has(app)) return;
   closedApps.add(app);
-  // 앱이 스스로 끝난 뒤(종료 메뉴·「Radar 끝내기」)에는 process() 가 던진다 — 그때는 끝난 것으로 보고 폴더만 지운다
+  // 앱이 스스로 끝난 뒤(종료 메뉴·「클로버 끝내기」)에는 process() 가 던진다 — 그때는 끝난 것으로 보고 폴더만 지운다
   let proc: ReturnType<ElectronApplication['process']> | null = null;
   try {
     proc = app.process();

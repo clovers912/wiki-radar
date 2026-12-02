@@ -54,7 +54,7 @@ export interface DiagnosticsInput {
 
 export function buildDiagnostics(d: DiagnosticsInput): string {
   const lines: string[] = [];
-  lines.push('Radar 진단 정보');
+  lines.push('클로버 진단 정보');
   lines.push(`버전: ${d.info.version} (${d.info.install}) · Electron ${d.info.electron} · Chrome ${d.info.chrome} · Node ${d.info.node}`);
   lines.push(`OS: ${d.info.os}`);
   lines.push(`데이터 폴더: ${d.info.dataDir}`);

@@ -1,4 +1,4 @@
-// 메일 수집기 — Radar 가 POP3 로 받아 메일 보관소에 쌓는다(docs/stage2.15-contract.md §A-6).
+// 메일 수집기 — 클로버가 POP3 로 받아 메일 보관소에 쌓는다(docs/stage2.15-contract.md §A-6).
 // electron 을 import 하지 않는다(시계·설정·계정·POP3 연결을 주입받는다). 서버의 메일은 지우지 않는다 — pop3.ts 에 DELE 가 없다.
 //
 // 한 회: (처음 한 번 위키 수집기의 받은 기록·분류 규칙 이어받기 — 파일 둘) → 연결 → 로그인 → UIDL → 받은 적 없는 것만 RETR(오래된 것부터,
@@ -42,7 +42,7 @@ export interface MailCollectorDeps {
   contributor?: () => string | undefined;
   /** 새 메일을 썼을 때(메일함 다시 색인) */
   onNewMail?: () => void;
-  /** 이 Message-ID(꺾쇠 없이, 소문자)를 Radar 가 보내 이미 보관소에 남겼나 — 숨은참조로 돌아온 내 사본을 두 번 저장하지 않는다 */
+  /** 이 Message-ID(꺾쇠 없이, 소문자)를 클로버가 보내 이미 보관소에 남겼나 — 숨은참조로 돌아온 내 사본을 두 번 저장하지 않는다 */
   isOwnSent?: (messageId: string) => boolean;
   onStatus?: (status: MailCollectStatus) => void;
   log?: (m: string) => void;
@@ -222,7 +222,7 @@ export class MailCollector {
   }
 
   /**
-   * Radar 가 보낸 메일(보낸 MIME 원문 그대로)을 보관소 '보낸 편지함' 메일함에 남긴다 — 본문·첨부까지. 회신이면 In-Reply-To 로
+   * 클로버가 보낸 메일(보낸 MIME 원문 그대로)을 보관소 '보낸 편지함' 메일함에 남긴다 — 본문·첨부까지. 회신이면 In-Reply-To 로
    * 원본 스레드에 붙는다. 같은 메일이 이미 있으면(같은 파일 이름) 쓰지 않는다. 쓴 경로(raw/mail 기준)를 돌려준다. 실패는 던진다.
    */
   saveSent(raw: Buffer): string {
@@ -317,7 +317,7 @@ export class MailCollector {
         try {
           const raw = await conn.retr(num, MAIL_MAX_BYTES);
           const parsed = parseMessage(raw, this.deps.now);
-          // 내가 보낸 메일(숨은참조로 돌아온 사본 등): 분류 규칙 없이도 '보낸 편지함'. Radar 가 보내며 이미 남긴 것은 다시 쓰지 않는다
+          // 내가 보낸 메일(숨은참조로 돌아온 사본 등): 분류 규칙 없이도 '보낸 편지함'. 클로버가 보내며 이미 남긴 것은 다시 쓰지 않는다
           const mine = !!myAddress && addressOf(parsed.from)?.toLowerCase() === myAddress;
           if (parsed.date.getTime() < since) {
             skipped++;

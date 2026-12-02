@@ -497,7 +497,7 @@ test('정보 칸: 버전·업데이트(설치본에서만)·진단 복사(비밀
     { user: FAKE_SMTP_USER, pass: POP3_PASS },
   );
   let full = await openSettings(sidebar, 'info');
-  await expect(full.getByTestId('sv-info-version')).toContainText(/Radar \d+\.\d+\.\d+/);
+  await expect(full.getByTestId('sv-info-version')).toContainText(/클로버 \d+\.\d+\.\d+/);
   await expect(full.getByTestId('sv-update-check')).toBeDisabled();
   await expect(full.getByTestId('sv-update-note')).toHaveText('설치본에서만');
   await expect(full.getByTestId('sv-team-file')).toContainText('.radar/team-settings.json');

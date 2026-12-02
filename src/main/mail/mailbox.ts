@@ -57,7 +57,7 @@ export const MAIL_TOP_ROWS = 3;
 
 export const MAILBOX_PROBLEMS = {
   noWiki: '개인 위키가 없어 메일을 읽을 수 없습니다',
-  noMailDir: '아직 받은 메일이 없습니다 — 설정 › 메일 받기에서 계정을 넣으면 Radar 가 메일을 받아 옵니다',
+  noMailDir: '아직 받은 메일이 없습니다 — 설정 › 메일 받기에서 계정을 넣으면 클로버가 메일을 받아 옵니다',
 } as const;
 
 export interface MailWatchHandle {

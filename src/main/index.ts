@@ -761,7 +761,7 @@ function start(): void {
 
   function saveShellSettings(settings: ShellSettings): ShellSettings {
     appSettings.update({ shell: settings });
-    console.log(`${LOG} 설정 › 창 닫기 저장(${settings.closeAction === 'quit' ? 'Radar 끝내기' : '트레이로 숨기기'})`);
+    console.log(`${LOG} 설정 › 창 닫기 저장(${settings.closeAction === 'quit' ? '클로버 끝내기' : '트레이로 숨기기'})`);
     return shellSettings();
   }
 
@@ -1118,7 +1118,7 @@ function start(): void {
   });
   const settings = settingsService;
 
-  // ---- 메일 수집(2.15단계) — Radar 가 POP3 로 받아 앱 데이터의 메일 보관소에 쌓는다 ----------------------
+  // ---- 메일 수집(2.15단계) — 클로버가 POP3 로 받아 앱 데이터의 메일 보관소에 쌓는다 ----------------------
   // 메일함·메일 읽기·회신 문맥은 「메일 기준 폴더」(보관소 또는 가져오기 전의 위키)를 읽는다. 서버의 메일은 지우지 않는다.
   const mailCollector = new MailCollector({
     dataDir,
@@ -1134,7 +1134,7 @@ function start(): void {
         ?.refresh()
         .then(() => mailAnalyzer.enqueueRecent())
         .catch(() => undefined),
-    // 숨은참조로 돌아온 내 사본: Radar 가 보내며 이미 남긴 메일(발송 기록의 Message-ID)이면 다시 쓰지 않는다
+    // 숨은참조로 돌아온 내 사본: 클로버가 보내며 이미 남긴 메일(발송 기록의 Message-ID)이면 다시 쓰지 않는다
     isOwnSent: (messageId) => {
       try {
         return sentLog()
@@ -1673,11 +1673,15 @@ function start(): void {
   }
 
   const preloadPath = path.join(__dirname, 'preload.js');
+  // `electron .` 로 띄울 때(개발·시험)도 전용 아이콘을 쓴다. 패키지에는 이 파일이 없고 exe 에 박힌 아이콘이 쓰인다.
+  const devIcon = path.join(app.getAppPath(), 'assets', 'icon.png');
+  const windowIcon = fs.existsSync(devIcon) ? { icon: devIcon } : {};
 
   function createSidebar(): BrowserWindow {
     const win = new BrowserWindow({
       ...sidebarBounds(),
-      title: 'Radar',
+      title: '클로버',
+      ...windowIcon,
       frame: false,
       alwaysOnTop: true,
       resizable: false,
@@ -1711,7 +1715,7 @@ function start(): void {
         // 설정을 못 읽으면 숨긴다(지금 동작)
       }
       if (closeAction === 'quit') {
-        console.log(`${LOG} 사이드바를 닫아 끝냄(설정: Radar 끝내기)`);
+        console.log(`${LOG} 사이드바를 닫아 끝냄(설정: 클로버 끝내기)`);
         quitApp();
         return;
       }
@@ -1726,7 +1730,8 @@ function start(): void {
   function createFull(): BrowserWindow {
     const win = new BrowserWindow({
       ...fullBounds(),
-      title: 'Radar',
+      title: '클로버',
+      ...windowIcon,
       autoHideMenuBar: true,
       // 흰 기본 제목 표시줄 대신 화면이 그린 막대(.titlebar)를 쓴다. 창 단추는 Windows 가 앱 색으로 그린다.
       ...(process.platform === 'win32'
