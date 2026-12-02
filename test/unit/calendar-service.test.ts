@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CalendarService, checkCalendarUrl } from '../../src/main/calendar/service';
+import { CalendarService, checkCalendarUrl, nextCalendarHop } from '../../src/main/calendar/service';
 import type { SecretKey } from '../../src/shared/types';
 
 const dirs: string[] = [];
@@ -69,10 +69,59 @@ describe('CalendarService', () => {
     const { svc } = setup(async (u) => (html ? '<html><body>login</body></html>' : okFetch(u)));
     await svc.refresh();
     const before = svc.view(DEC).events;
+    const at = svc.status().work.fetchedAt;
     html = true;
     await svc.refresh();
     expect(svc.status().work.problem).toContain('달력 형식이 아닙니다');
     expect(svc.view(DEC).events).toEqual(before);
+    expect(svc.status().work.fetchedAt).toBe(at);
+  });
+
+  it('empty body is a problem and keeps cache', async () => {
+    let empty = false;
+    const { svc } = setup(async (u) => (empty ? '' : okFetch(u)));
+    await svc.refresh();
+    const before = svc.view(DEC).events;
+    const at = svc.status().work.fetchedAt;
+    empty = true;
+    await svc.refresh();
+    expect(svc.status().work.problem).toBeTruthy();
+    expect(svc.view(DEC).events).toEqual(before);
+    expect(svc.status().work.fetchedAt).toBe(at);
+  });
+
+  it('setUrl during an in-flight refresh fetches the new url and discards the old result', async () => {
+    const NEW_URL = 'https://calendar.google.com/calendar/ical/n/private-NEWSECRET/basic.ics';
+    let releaseOld: (t: string) => void = () => undefined;
+    const fetched: string[] = [];
+    const { svc, cacheDir } = setup(async (u) => {
+      fetched.push(u);
+      if (u === WORK_URL) return new Promise<string>((r) => (releaseOld = r));
+      if (u === NEW_URL) return fixture('personal.ics');
+      return fixture('personal.ics');
+    });
+    const running = svc.refresh();
+    await new Promise((r) => setTimeout(r, 0));
+    const p = svc.setUrl('work', NEW_URL);
+    releaseOld(fixture('work.ics'));
+    await running;
+    const status = await p;
+    expect(fetched).toContain(NEW_URL);
+    expect(status.work.fetchedAt).toBeTruthy();
+    expect(fs.readFileSync(path.join(cacheDir, 'work.ics'), 'utf8')).toBe(fixture('personal.ics'));
+  });
+
+  it('setUrl null during an in-flight fetch leaves no cache or status', async () => {
+    let release: (t: string) => void = () => undefined;
+    const { svc, cacheDir } = setup(async (u) => (u === WORK_URL ? new Promise<string>((r) => (release = r)) : fixture('personal.ics')));
+    const running = svc.refresh();
+    await new Promise((r) => setTimeout(r, 0));
+    const status = await svc.setUrl('work', null);
+    release(fixture('work.ics'));
+    await running;
+    expect(status.work).toEqual({ set: false });
+    expect(svc.status().work).toEqual({ set: false });
+    expect(fs.existsSync(path.join(cacheDir, 'work.ics'))).toBe(false);
   });
 
   it('problem text never contains url', async () => {
@@ -135,5 +184,20 @@ describe('checkCalendarUrl', () => {
   });
   it('error text does not echo the url', () => {
     expect(checkCalendarUrl('http://secret-host.example/private-ABC')).not.toContain('secret-host');
+  });
+});
+
+describe('nextCalendarHop', () => {
+  const from = 'https://calendar.google.com/a.ics';
+  it('follows https and relative locations', () => {
+    expect(nextCalendarHop(from, 'https://other.example/b.ics')).toBe('https://other.example/b.ics');
+    expect(nextCalendarHop(from, '/c.ics')).toBe('https://calendar.google.com/c.ics');
+  });
+  it('blocks http, missing and garbage locations; loopback http only when allowed', () => {
+    expect(nextCalendarHop(from, 'http://other.example/b.ics')).toBeNull();
+    expect(nextCalendarHop(from, null)).toBeNull();
+    expect(nextCalendarHop(from, 'javascript:alert(1)')).toBeNull();
+    expect(nextCalendarHop(from, 'http://127.0.0.1:9/b.ics')).toBeNull();
+    expect(nextCalendarHop(from, 'http://127.0.0.1:9/b.ics', true)).toBe('http://127.0.0.1:9/b.ics');
   });
 });

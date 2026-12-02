@@ -46,6 +46,18 @@ export function checkCalendarUrl(url: unknown, allowLoopbackHttp = false): strin
   return '달력 주소는 https:// 로 시작해야 합니다';
 }
 
+/** 리다이렉트 한 걸음 검사 — 다음 주소(문자열) 또는 null(막음). 주소 규칙은 checkCalendarUrl 과 같다 */
+export function nextCalendarHop(current: string, location: string | null, allowLoopbackHttp = false): string | null {
+  if (!location) return null;
+  let next: string;
+  try {
+    next = new URL(location, current).toString();
+  } catch {
+    return null;
+  }
+  return checkCalendarUrl(next, allowLoopbackHttp) === null ? next : null;
+}
+
 const pad = (n: number): string => String(n).padStart(2, '0');
 function localIso(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -137,9 +149,16 @@ export class CalendarService {
   private async fetchOne(kind: CalendarKind, url: string): Promise<boolean> {
     const before = JSON.stringify(this.mem[kind]);
     let text: string | null = null;
+    let failure: unknown;
     try {
       text = await this.deps.fetchText(url);
     } catch (err) {
+      failure = err;
+    }
+    // 받는 사이 주소가 바뀌었거나 지워졌으면 이 결과는 버린다(옛 주소의 내용이 새 상태를 덮지 않게)
+    if (this.deps.secrets.get(SECRET_OF[kind]) !== url) return false;
+    if (failure !== undefined) {
+      const err = failure;
       const code = safeCode(err);
       this.mem[kind].problem = FETCH_PROBLEM + (code ? ` (${code})` : '');
       console.warn(`[wiki-radar] 달력(${kind})을 받지 못함${code ? ` (${code})` : ''}`);
@@ -175,6 +194,13 @@ export class CalendarService {
     }
     this.deps.secrets.set(SECRET_OF[kind], url);
     this.mem[kind] = {};
+    try {
+      fs.rmSync(this.cacheFile(kind), { force: true }); // 이전 주소의 일정이 새 주소 것처럼 남지 않게
+    } catch {
+      // 못 지우면 새로 받은 것이 덮는다
+    }
+    // 돌고 있는 받기는 옛 주소를 받는 중일 수 있다 — 끝나길 기다린 뒤(결과는 버려진다) 새 주소로 다시 받는다
+    if (this.running) await this.running.catch(() => undefined);
     await this.refresh();
     return this.status();
   }

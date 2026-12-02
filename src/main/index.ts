@@ -96,7 +96,7 @@ import { createWin32WindowReader, type WindowReader } from './activeWindow';
 import { ContextService } from './context';
 import { startContextWatcher } from './contextWatcher';
 import { KnowledgeService } from './knowledge';
-import { CalendarService } from './calendar/service';
+import { CalendarService, nextCalendarHop } from './calendar/service';
 import { CALENDAR_ENABLED } from '../shared/fork';
 import { CALENDAR_REFRESH_MINUTES } from '../shared/calendar';
 import { QueueStore } from './queue';
@@ -762,15 +762,27 @@ function start(): void {
   /** 달력 주소 받기 — 15초 · 5MB · 200 만. 시험 모드는 루프백만. 오류에는 주소를 싣지 않는다(코드만) */
   async function fetchCalendarText(url: string): Promise<string> {
     const MAX = 5 * 1024 * 1024;
-    const u = new URL(url);
-    if (testModeEnv && !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) throw Object.assign(new Error('blocked'), { code: 'BLOCKED' });
-    let res: Response;
-    try {
-      res = await fetch(u, { signal: AbortSignal.timeout(15_000), redirect: 'follow' });
-    } catch (err) {
-      const name = err instanceof Error ? err.name : '';
-      throw Object.assign(new Error('network'), { code: name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK' });
+    const blocked = () => Object.assign(new Error('blocked'), { code: 'BLOCKED' });
+    const isLoopback = (s: string) => ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(s).hostname);
+    // 리다이렉트는 손으로 따라가며 매 걸음 https(시험 모드는 루프백) 규칙을 다시 검사한다 — 최대 3번
+    let current = url;
+    let res: Response | null = null;
+    const signal = AbortSignal.timeout(15_000);
+    for (let hop = 0; hop <= 3; hop++) {
+      if (testModeEnv && !isLoopback(current)) throw blocked();
+      try {
+        res = await fetch(current, { signal, redirect: 'manual' });
+      } catch (err) {
+        const name = err instanceof Error ? err.name : '';
+        throw Object.assign(new Error('network'), { code: name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK' });
+      }
+      if (res.status < 300 || res.status >= 400) break;
+      const next = nextCalendarHop(current, res.headers.get('location'), testModeEnv);
+      if (!next) throw blocked();
+      current = next;
+      res = null;
     }
+    if (!res) throw Object.assign(new Error('redirects'), { code: 'REDIRECTS' });
     if (res.status !== 200) throw Object.assign(new Error('http'), { code: `HTTP${res.status}` });
     const len = Number(res.headers.get('content-length') ?? '0');
     if (len > MAX) throw Object.assign(new Error('too large'), { code: 'TOO_LARGE' });
