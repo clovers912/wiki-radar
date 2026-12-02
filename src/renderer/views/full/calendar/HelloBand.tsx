@@ -9,7 +9,7 @@ import { useDashboardPiece } from '../../../hooks/useDashboardPiece';
 import { formatLongDate } from '../../../lib/date';
 import { errorText } from '../../../lib/snapshot';
 import { getRadar } from '../../../api';
-import { CloverMark } from './CloverMark';
+import tigerPng from '../../../assets/tiger.png';
 
 const NEWS_ROTATE_MS = 8_000;
 
@@ -61,7 +61,8 @@ export function HelloBand({ today, settings, holidays }: HelloBandProps): ReactE
   return (
     <header className="hello-wrap" data-testid="hello-band">
       <div className="hello">
-        <CloverMark size={40} />
+        {/* 툰의 호랑이(머리에 세잎클로버) — 소유자 요청 2026-12-02. 그림은 툰 그리기 코드로 뽑은 것 */}
+        <img className="hello-tiger" src={tigerPng} alt="" aria-hidden="true" draggable={false} data-testid="hello-tiger" />
         <div className="hello-text">
           <h1 className="hello-big" data-testid="hello-greeting" tabIndex={-1}>
             {big}

@@ -545,3 +545,14 @@
 .dash .cal-toggles button:active {
   box-shadow: inset 0 3px 6px rgba(120, 85, 50, 0.2);
 }
+
+/* 인사 띠의 호랑이(툰 캐릭터) — 띠 위로 살짝 솟게 */
+.hello-tiger {
+  flex: none;
+  width: 124px;
+  height: auto;
+  margin: -34px 0 -18px -8px;
+  filter: drop-shadow(0 6px 8px rgba(120, 85, 50, 0.22));
+  user-select: none;
+  pointer-events: none;
+}
